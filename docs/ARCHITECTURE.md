@@ -6,7 +6,7 @@ This document traces the research objectives in Chapter 1 of the manuscript to t
 
 ```
 ┌──────────────────────── client (static pages, PWA) ────────────────────────┐
-│ search · plan · report · alerts · routes · privacy · lab                    │
+│ plan · trip · map · report · alerts · me · lab                              │
 │ ConditionsProvider ── polls GET /api/conditions every 60 s while visible    │
 │ planner runs in the browser: baseline plan + live plan + "usual route today"│
 └──────────────────────────────────┬──────────────────────────────────────────┘
@@ -48,100 +48,83 @@ A 3-minute transfer friction exists only inside the search and never appears in 
 
 GTFS separates exact timetables from frequency-based service. Informal services are therefore modeled with headway windows, and the dataset records how each headway was established (`published`, `observed`, or `estimate`). Ferries are currently marked `estimate`.
 
+### Dataset snapshots
+
+`src/core/transit/geojson.ts` reads QGIS layers, `validate.ts` checks them, and `src/server/dataset.ts` stores, activates, and freezes snapshots. The browser loads the active one from `/api/dataset` when its version changes (`DatasetProvider`). See [DATASET.md](DATASET.md).
+
 ## Objective 2 — participatory sensing subsystem
 
 | Concern | Where |
 |---|---|
-| Report interface (≤ 4 decisions, prefilled from the current trip, withdrawable) | `src/components/report/ReportFlow.tsx` |
-| Report API, validation, rate limit, location → distance-to-stop reduction | `src/app/api/reports`, `src/server/reports.ts` |
-| Sign-in and pseudonymous identity: Google sign-in links the account to a salted pseudonym and a random nickname; only hashes of the Google subject and email are stored, apart from report content. Without Google credentials, "dev mode" uses a salted hash of a random device ID | `src/auth.ts`, `src/server/identity.ts`, `src/server/access.ts`, `src/components/auth/Identity.tsx` |
-| Study area: Metro Cebu (13 LGUs). Out-of-scope records are kept but flagged; provincial routes are routed only on their Metro Cebu segments | `src/core/transit/scope.ts`, `src/core/planner/index.ts` |
-| Screen Wake Lock while a consented ride trace runs (no background tracking) | `src/hooks/useScreenWakeLock.ts` |
-| Consent (location on reports; ride traces) and retention controls | `src/hooks/useConsent.ts`, `src/components/privacy/PrivacyCenter.tsx`, `src/server/store.ts` |
-| GPS traces → stop-to-stop segments **on the device**, re-checked on the server, published only as medians | `src/core/sensing/traces.ts`, `src/components/providers/RideTrackerProvider.tsx`, `src/server/traces.ts` |
-| Hazard sources and their connection status (PhilSensors stub behind `KOMYUT_ENABLE_PHILSENSORS`) | `src/core/hazards/sources.ts`, `src/server/hazards/philsensors.ts` |
-| Open-Meteo rainfall forecast, PAGASA warning levels, 15-min cache, "unavailable" on failure | `src/core/hazards/rainfall.ts`, `src/server/weather.ts` |
-| Spatial and temporal interpretation of official records | `src/core/hazards/interpret.ts` |
+| Report flow and API | `src/components/report/ReportFlow.tsx`, `src/server/reports.ts` |
+| Consent: a version, an 18+ statement, and five switches, enforced on the server too | `src/core/sensing/consent.ts`, `src/lib/consent-text.ts`, `src/server/consent.ts` |
+| Identity: Google sign-in → salted pseudonym and random nickname. Without credentials, "dev mode" uses a random device id | `src/auth.ts`, `src/server/identity.ts`, `src/server/access.ts` |
+| Active trip: location, wake lock, ride sharing, check-in | `src/components/providers/TripProvider.tsx`, `src/components/trip/` |
+| Travel times: trimmed and split into stop-to-stop segments **on the phone**, re-checked on the server, published only as supported medians by time of day | `src/core/sensing/traces.ts`, `src/server/traces.ts` |
+| Rides that leave the mapped line → routes to re-check | `detectDeviation`, `flaggedRoutes` in `traces.ts` |
+| Confirmation prompts: the phone compares its own position with pending events, so the server never learns it | `src/components/trip/TripDialogs.tsx` |
+| Misuse: flags, bursts, suspension, action log | `src/core/sensing/moderation.ts`, `src/server/moderation.ts`, `src/server/audit.ts` |
+| Official sources and how their records become evidence | `src/core/hazards/`, `src/server/hazards/` |
+| Study area: 13 LGUs; out-of-scope records are flagged, not deleted | `src/core/transit/scope.ts` |
 
-Retention: reports and labels are kept for 90 days, and ride segments for 30 days. Raw GPS fixes are never sent to the server. Shared coordinates are reduced to a distance from the stop in 10 m steps and are not stored.
-
-Official records keep three kinds apart: **static hazard context**, **timestamped sensor readings**, and **active advisories**. Only a sensor reading at or above its threshold becomes flooding evidence at stops inside its stated radius. Advisories and susceptibility maps are shown as context. No live feed is claimed until access is confirmed. Manually entered records are always labeled "manual" and count for less.
+Only a sensor reading at or above its threshold becomes flooding evidence, at the stops inside its stated radius. Advisories and hazard maps are context. Contributions are kept for at most a year, and accounts with them go on `KOMYUT_DELETE_DATA_AFTER`.
 
 ## Objective 3 — confidence-weighted, time-decayed scoring
 
-Implemented in `src/core/sensing/events.ts` and `effects.ts`. The steps:
+`runPipeline` in `src/core/sensing/events.ts` replays the evidence in arrival order. It is pure, so the live feed, replays, and the evaluation run the same code.
 
-1. **Matching.** Evidence is clustered by category, stop, and service (for delays and full vehicles), then by time within the category's match window. Delays on different services are never merged.
-2. **Deduplication.** Each independent source keeps only its latest support item and its latest clearance. One pseudonym never counts twice, and a source's own later clearance retracts its earlier observation.
-3. **Weighting.** Each item's weight is `credibility × kind weight × site factor × decay(age)`.
-   - Credibility is the contributor's beta reputation, or the official source credibility.
-   - Confirmations weigh 0.6, observations 1.
-   - The site factor reflects whether the reporter was on site, location was unknown, or they were far away.
-   - Decay is exponential with a category-specific half-life and a hard maximum age.
-4. **Combination.** Weights combine by noisy-OR, `support = 1 − Π(1 − wᵢ)`, so volume and source diversity both raise confidence without it exceeding 1. Clearances combine the same way into `counter`, and `confidence = support × (1 − counter)`.
-5. **Tiers, with hysteresis.**
-   - *pending*: never reached θ_pub = 0.45; not published.
-   - *uncertain*: published (≥ θ_pub on arrival, and still ≥ θ_exp = 0.30).
-   - *corroborated* (≥ 0.6).
-   - A published event *expires* only below θ_exp, so an event near θ_pub doesn't flicker.
-   - *cleared*: clearance evidence ≥ 0.6 and greater than support.
-   - *expired*.
-6. **Blocking.** A segment is disabled only for impassable flooding or a closed road with confidence ≥ 0.8 **and** at least two independent sources. A blocking event persists past its decay until a clearance arrives, capped at 24 h without new evidence, so a confirmed closure is not erased by a generic timer.
-7. **Publication time** is the first report arrival at which the event crossed the publication threshold. It is computed by replaying arrivals in order.
+1. **Match** by category, stop, and (for delays and full vehicles) service, within the category's window.
+2. **Count each source once**, with its latest statement.
+3. **Score**: `C = 1 − ∏(1 − Rᵢ · e^(−Δtᵢ/τₖ))`. Rᵢ is the reputation on arrival, or R_off for an official reading.
+4. **Resolve conflicts**: the side whose summed weight leads by δ wins; otherwise the event stays pending.
+5. **Publish** at C ≥ θ_pub, **expire** below θ_exp, **clear** when clearances win.
+6. **Close edges** only when the event is impassable and C ≥ θ_block. A confirmed closure holds until cleared, for at most 24 h without new evidence.
+7. **Update reputation** when the event closes: `R = (r + 1) / (r + s + 2)`, both counts first multiplied by λ. An uncorroborated report changes nothing.
 
-Effects scale with confidence C and keep distinct meanings (`ConditionEffect` in `src/core/planner/conditions.ts`). Area conditions follow **w(e) = w₀(e) · (1 + αₖ · C)**, so weights never fall below baseline and Dijkstra stays valid; **w(e) = ∞** (a closure) only for a blocking event:
-
-| Event | Graph operation |
+| Event | Graph operation (`effects.ts`, `src/core/planner/conditions.ts`) |
 |---|---|
-| Delay | Adds C × the reported minutes to that service's hops leaving the stop |
-| Full vehicle | Adds C × about one headway of wait to boarding that service at that stop. The route is never disabled. |
-| Flooding | Road and foot edges at the stop: α = 0.3 (passable) or 1.0 (impassable). Closed when blocking. |
-| Road disruption | Road hops leaving the stop: α = 1.5 (slow) or 3.0 (closed). Closed when blocking. |
-| Rainfall forecast (Open-Meteo) | Road and foot edges near the sample point: × (1 + α), α = 0.05 / 0.10 / 0.15 for PAGASA yellow / orange / red. **Never a closure.** |
-| Aggregated travel times | Replace the baseline hop time with the observed median |
-
-Contributor reputation follows the beta reputation system, `(r + 1) / (r + s + 2)`, with older labels forgotten over a 90-day half-life. Reputation changes **only** from independently justified labels: field observation, official record, or controlled scenario. Agreement between contributors feeds event confidence, never reputation, so the evaluation is not circular. A new contributor starts at 0.5 and is not assumed unreliable.
+| Flooding, road problem | `w = w₀ · (1 + αₖ · C)`; closed when blocking |
+| Delay | Adds C × the reported minutes to that service |
+| Full vehicle | Adds C × about one headway of waiting; never disables the route |
+| Shared travel times | Replace the baseline hop time with the median for that time of day |
+| Rainfall forecast (optional) | A small allowance; never a closure |
 
 ## Objective 4 — evaluation support
 
 | Metric | Where |
 |---|---|
-| (a) Estimate error: field rides store the observed minutes plus the baseline and enriched estimates for the same departure (Cebu time). MAE and MAPE by condition, and a **Wilcoxon signed-rank test** on paired absolute errors | `src/server/lab.ts` (`addValidation`), `src/core/evaluation/metrics.ts`, `stats.ts` |
-| (b) Propagation time: from the earlier of report receipt or feed observation to the **first route response** (the first `/api/conditions` snapshot carrying the event), both server timestamps; median and p90. Replays are excluded | `propagationStats`, `markRouteResponses` in `src/server/sensing.ts` |
-| (c) Precision, recall, false admission and false rejection rates with **95% Wilson intervals**, for the confidence rule and a **count-only rule** (publish once two accounts agree), compared with **McNemar's test** on the reports where they disagree | `src/core/evaluation/rules.ts`, `compareRules`, `stats.ts` |
-| Development / test sets: every label belongs to one; a report (and the other reports of its event) can't move between them | `setLabel` in `src/server/lab.ts` |
-| CSV export: field rides, decisions under both rules, propagation | `GET /api/lab/export?kind=…` |
-| Controlled event replay, clearly tagged and removable | `src/core/evaluation/scenarios.ts`, `/lab` |
+| Estimate error: MAE and MAPE against field rides, by condition, with a Wilcoxon signed-rank test, median gain, and the share of segments replaced | `src/core/evaluation/metrics.ts`, `stats.ts` |
+| Propagation time from receipt to the first response carrying the event: median and p90 | `propagationStats`, `markRouteResponses` |
+| Verification: precision, recall, false admission, and false rejection with Wilson intervals, against a count-only rule, compared with McNemar's test | `rules.ts`, `compareRules` |
+| Closed pilot: warm-up reputations held fixed, separate development and test sets | `labeled-test.ts` |
+| Sensitivity of each parameter on the development set | `sensitivityAnalysis` |
+| Controlled replays, tagged and removable | `scenarios.ts`; expected outcomes are tested in `src/server/flows.test.ts` |
+| Response-time targets | `scripts/benchmark.ts` |
 
-Usability (SUS) and adoption (adapted UTAUT) are measured with instruments outside the app. The app supports them by separating route guidance from contribution, so a participant can use the planner without signing in, reporting, or sharing location.
+## Choices the manuscript leaves open
 
-## Differences from the manuscript formulas
-
-These are deliberate and defensible; each is a design input under evaluation.
-
-- **Confidence** adds two multipliers to each term, `Rᵢ · kᵢ · sᵢ · e^(−Δtᵢ/τₖ)`: a kind weight kᵢ (confirmation 0.6, observation 1) and a site factor sᵢ (on site 1, location unknown 0.85, far 0.6). Decay is configured as a half-life hₖ, so τₖ = hₖ / ln 2, and evidence older than a category maximum age counts as zero.
-- **Forgetting** in the beta reputation weights each label by `0.5^(age / 90 days)` instead of multiplying the counts by λ at every update. In continuous time this is the same exponential forgetting, and it doesn't depend on how often labels arrive.
-- **Count-only rule** counts distinct sources in the same cluster the confidence rule uses (same category, stop, service, and match window), so the comparison isolates the decision function.
-- **Delays and full vehicles** scale additively (C × minutes) rather than multiplicatively, because a reported delay is a time offset, not a speed ratio.
+- **Parameter values.** θ_pub = 0.70 lets two new contributors a few minutes apart publish while one alone can't. θ_block = 0.92 sits above any single source, so no road closes on one person or one reading. λ = 1. The reasons are in `policy.ts`; all are provisional until the development set.
+- **Delays and full vehicles** add minutes instead of multiplying, because a reported delay is a time offset. This equals the edge formula with αₖ·w₀ set to the reported minutes.
+- **Rainfall forecast.** The study excludes private weather services, so Open-Meteo is off unless `KOMYUT_WEATHER=on`.
 
 ## API
 
 | Method & path | Purpose |
 |---|---|
-| `GET /api/conditions[?at=ISO]` | Published events, graph effects, travel-time aggregates, hazard status, rainfall forecast (live only) |
-| `POST /api/reports` | Submit, confirm, or clear (signed in; dev mode: header `x-komyut-device`) |
-| `DELETE /api/reports/:id` | Withdraw your report |
-| `GET` / `DELETE /api/me` | Your contributions and reputation / erase them all, including the linked account |
-| `GET /api/me/identity` | Sign-in mode, signed-in state, nickname |
-| `POST /api/traces` | Device-derived ride segments (explicit consent flag required) |
-| `GET /api/hazards` | Hazard sources, active official notices, rainfall forecast |
-| `/api/auth/*` | Auth.js (Google) |
-| `GET /api/lab`, `POST /api/lab/{scenarios,labels,official,validations,demo}`, `DELETE /api/lab/{scenarios,demo}`, `GET /api/lab/export` | Research console. Researcher allowlist when sign-in is on; `KOMYUT_LAB_KEY` otherwise. |
+| `GET /api/conditions` | Verified and pending events, effects, travel times, shared rides, official records |
+| `GET /api/dataset` | The active dataset snapshot |
+| `POST /api/reports`, `DELETE /api/reports/:id` | Report, confirm, or clear; withdraw |
+| `POST /api/events/:id/flag` | Flag misuse |
+| `GET`, `DELETE /api/me`; `/api/me/{identity,consent,export}` | Contributions, account deletion, consent, download |
+| `POST /api/traces`; `POST`, `DELETE /api/rides` | Ride segments; share a ride or stop |
+| `POST /api/interest` | Study sign-up, when open |
+| `GET /api/health` | Status and missing settings; no secret values |
+| `/api/lab/*` | Research console. Researcher allowlist, or `KOMYUT_LAB_KEY` when sign-in is off. Changes are logged. |
 
 ## Known limitations
 
 - **Persistence.** The Postgres store loads the whole working set per request and serializes writes with an advisory lock. That fits a pilot of thousands of reports, not a city-wide service.
-- **Spatial matching.** Events match at the stop level. The graph has no road geometry, so a closure affects edges at that stop, not parallel routes through nearby stops.
+- **Spatial matching.** Events match at the stop level. Traced lines are drawn but not used for matching, so a closure affects edges at that stop, not parallel routes through nearby stops.
 - **Distances.** Hop distances and fares use great-circle distance between consecutive stops. Flat fares on provincial routes stay as authored even when only their Metro Cebu part is ridden.
 - **Hazard feeds.** No government live feed is connected. Access terms, Cebu coverage, and timestamp meaning must be confirmed first. Open-Meteo is a model forecast and is never treated as an observation.
-- **Location while riding.** A web app only gets location while it is open; the Wake Lock keeps the screen on but there is no background tracking.
+- **Location and notifications** work only while the app is open. There is no background tracking and no push service.

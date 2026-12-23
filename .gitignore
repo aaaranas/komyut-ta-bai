@@ -45,6 +45,12 @@ public/sw.js
 public/sw.js.map
 public/serwist-*.js
 public/serwist-*.js.map
+public/swe-worker-*.js
+
+# Playwright
+/test-results/
+/playwright-report/
+
 # local report store (src/server/store.ts)
 /.data/
 

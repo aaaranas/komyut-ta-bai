@@ -1,0 +1,115 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+
+const LAB = { "x-komyut-lab-key": "e2e-key" };
+const TRIP = "/plan?from=mybus-talisay-city-hall&to=mybus-sm-city-cebu";
+
+/** Map tiles come from other hosts, which tests shouldn't depend on. */
+test.beforeEach(async ({ page, request }) => {
+  await page.route(/openstreetmap|openfreemap|arcgisonline/, (route) => route.abort());
+  await request.delete("/api/lab/scenarios", { headers: LAB });
+});
+
+async function welcome(page: Page, agree: boolean) {
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  if (agree) await dialog.getByRole("checkbox", { name: /18 or older/ }).check();
+  await dialog.getByRole("button", { name: agree ? "Agree and continue" : /Just plan trips/ }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function replay(request: APIRequestContext, id: string) {
+  const response = await request.post("/api/lab/scenarios", { headers: LAB, data: { scenario_id: id } });
+  expect(response.ok()).toBe(true);
+}
+
+/** Sharing starts switched off, so reporting is turned on first. */
+async function sendFloodReport(page: Page, stop: string) {
+  await page.goto(`/report?stop=${stop}`);
+  await welcome(page, true);
+  await page.getByRole("button", { name: "Turn on reporting" }).click();
+  await page.getByRole("button", { name: /^Flooding/ }).click();
+  await page.getByRole("button", { name: "Vehicles can pass" }).click();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Pending", { exact: true }).first()).toBeVisible();
+}
+
+test("plans a trip without an account, saves it, and rides it", async ({ page }) => {
+  await page.goto("/");
+  await welcome(page, false);
+  await page.getByRole("combobox", { name: "From" }).fill("Talisay City Hall");
+  await page.getByRole("option").first().click();
+  await page.getByRole("combobox", { name: "To" }).fill("SM City Cebu");
+  await page.getByRole("option").first().click();
+  await page.getByRole("button", { name: "Find route" }).click();
+
+  const options = page.getByRole("region", { name: "Route options" });
+  await expect(options.getByText("Fastest")).toBeVisible();
+  await expect(options.getByText("Lowest fare")).toBeVisible();
+  await page.getByRole("button", { name: "Save trip" }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Start trip" }).click();
+  await expect(page).toHaveURL(/\/trip$/);
+  await page.getByRole("button", { name: "I'm on this ride" }).first().click();
+  await expect(page.getByRole("button", { name: /Tap when you get off/ })).toBeVisible();
+  await page.getByRole("region", { name: "Active trip" }).getByRole("button", { name: "End trip" }).click();
+  await expect(page.getByRole("heading", { name: "No active trip" })).toBeVisible();
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Saved trips" })).toBeVisible();
+});
+
+test("reports a flood, sees it pending, and withdraws it", async ({ page }) => {
+  await sendFloodReport(page, "mybus-sm-city-cebu");
+
+  await page.goto("/me");
+  await page.getByRole("button", { name: "Withdraw" }).click();
+  await expect(page.getByText("Withdrawn").first()).toBeVisible();
+});
+
+test("offers another route when a verified closure hits the trip", async ({ page, request }) => {
+  await page.goto(TRIP);
+  await welcome(page, false);
+  await page.getByRole("button", { name: "Start trip" }).click();
+  await expect(page).toHaveURL(/\/trip$/);
+  await replay(request, "talisay-flood");
+  await page.reload();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "New problem on your trip" })).toBeVisible();
+  await dialog.getByRole("button", { name: /Keep my route|OK/ }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto("/alerts");
+  await expect(page.getByText("Verified").first()).toBeVisible();
+});
+
+test("deletes the account and everything in it", async ({ page }) => {
+  await sendFloodReport(page, "mybus-parkmall");
+  await page.goto("/me");
+  await expect(page.getByText("Your reports (1)")).toBeVisible();
+  await page.getByRole("button", { name: "Delete my data and account" }).click();
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await expect(page.getByText("Everything was deleted.")).toBeVisible();
+});
+
+test("every screen loads without errors or sideways scrolling", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    // The config blocks service workers, which the registration script trips over.
+    if (!error.message.includes("'waiting'")) errors.push(error.message);
+  });
+  page.on("console", (message) => {
+    // Blocked tiles are expected here.
+    if (message.type() === "error" && !/Failed to load resource|AJAXError|Failed to fetch/.test(message.text())) errors.push(message.text());
+  });
+  await page.goto("/");
+  await welcome(page, false);
+  for (const path of ["/", TRIP, "/map", "/routes", "/routes/mybus-r1-southbound", "/report", "/alerts", "/me", "/about", "/interest", "/trip", "/lab"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
+  }
+  expect(errors).toEqual([]);
+});

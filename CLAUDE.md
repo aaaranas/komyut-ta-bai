@@ -2,7 +2,7 @@
 
 # Komyut ta Bai — working notes
 
-Thesis prototype: multimodal trip planner for **Metro Cebu** with participatory sensing. See `README.md` for features and setup, and `docs/ARCHITECTURE.md` for how each research objective maps to code and where the code deliberately differs from the manuscript formulas.
+Thesis prototype: multimodal trip planner for **Metro Cebu** with participatory sensing. See `README.md` for features and setup, and `docs/ARCHITECTURE.md` for how each research objective maps to code and which values the manuscript leaves open. `docs/DATASET.md` covers QGIS imports and `docs/OPERATIONS.md` covers running the pilot.
 
 ## Conventions
 
@@ -11,7 +11,9 @@ Thesis prototype: multimodal trip planner for **Metro Cebu** with participatory 
 - Policy numbers (thresholds θ_pub/θ_exp/θ_block, αₖ, decay, travel-time support) live only in `src/core/sensing/policy.ts`. Rainfall thresholds live in `src/core/hazards/rainfall.ts`.
 - Never invent data: fares, routes, stops, and schedules come only from `src/data/`. Out-of-scope records are flagged by `src/core/transit/scope.ts`, never deleted.
 - A forecast (Open-Meteo) must never close an edge; only verified reports or official observations can. Manual official records are labeled "official (manual)", never "live".
-- Before calling a phase done, run: `npm test`, `npm run typecheck`, `npm run lint`, `npm run validate`, `npm run build`.
+- Before calling a phase done, run: `npm test`, `npm run typecheck`, `npm run lint`, `npm run validate`, `npm run build`, then `npm run e2e`.
+- Uploaded snapshots replace the bundled dataset at run time: read it through the functions in `src/core/transit/catalog.ts`, never through module-level constants.
+- Nothing is shared without its consent switch (`src/core/sensing/consent.ts`), checked in the browser and on the server. Raw location never leaves the phone.
 
 ## Stores and identity
 
