@@ -3,7 +3,6 @@
 import { plannableModes } from "@/core/transit/catalog";
 import { MODES, type Mode } from "@/core/transit/types";
 import { MODE_CONFIG, MODE_ORDER } from "@/lib/presentation";
-import { cn } from "@/lib/utils";
 
 /** `modes` in a plan link; every mode when absent. */
 export function parseModes(value: string | null): Mode[] | null {
@@ -23,36 +22,23 @@ export default function ModeFilter({ value, onChange }: { value: Mode[] | null; 
     if (next.length > 0) onChange(next.length === all.length ? null : next);
   };
 
+  if (all.length < 2) return null;
   return (
     <fieldset>
       <legend className="text-sm font-semibold">Vehicles</legend>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {all.map((mode) => {
-          const on = chosen.includes(mode);
-          const { Icon, label } = MODE_CONFIG[mode];
-          return (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggle(mode)}
-              className={cn(
-                "inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-medium",
-                on ? "border-foreground bg-foreground text-background" : "border-dashed border-muted-foreground text-muted-foreground"
-              )}
-            >
-              <Icon className="size-4" />
-              {label}
-            </button>
-          );
-        })}
+      <div className="mt-1 grid grid-cols-2 gap-x-4">
+        {all.map((mode) => (
+          <label key={mode} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+            <input
+              type="checkbox"
+              checked={chosen.includes(mode)}
+              onChange={() => toggle(mode)}
+              className="size-5 shrink-0 accent-[var(--foreground)]"
+            />
+            {MODE_CONFIG[mode].label}
+          </label>
+        ))}
       </div>
-      {!available.has("cbrt") && (
-        <p className="mt-2 text-xs text-muted-foreground">Cebu BRT isn&apos;t included yet. Its route data are still being collected.</p>
-      )}
-      {!available.has("ferry") && (
-        <p className="mt-1 text-xs text-muted-foreground">Ferries leave Metro Cebu, so they are listed under Routes only.</p>
-      )}
     </fieldset>
   );
 }

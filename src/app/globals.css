@@ -9,7 +9,7 @@
  * Overpass, an open descendant of the Highway Gothic road-sign face.
  */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.375rem;
 
   --background: #ffffff;
   --foreground: #16181d;
@@ -149,7 +149,8 @@ html .maplibregl-popup-content {
   background: var(--popover);
   color: var(--popover-foreground);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  border: 1px solid var(--border);
+  box-shadow: none;
   padding: 8px 28px 8px 12px;
   font: inherit;
   font-size: 13px;

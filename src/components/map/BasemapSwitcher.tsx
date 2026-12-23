@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 /** Overlay control to switch the basemap. */
 export default function BasemapSwitcher({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   return (
-    <div role="group" aria-label="Basemap" className="absolute left-2 top-2 z-10 flex rounded-lg border bg-background/95 p-0.5">
+    <div role="group" aria-label="Basemap" className="absolute left-2 top-2 z-10 flex rounded-lg border bg-background p-0.5">
       {BASEMAPS.map((basemap) => (
         <button
           key={basemap.id}

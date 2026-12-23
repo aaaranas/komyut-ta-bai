@@ -25,7 +25,7 @@ export default function OptionList({
   if (options.length === 0) return null;
   return (
     <section className="mt-6" aria-label="Route options">
-      <ul className="space-y-2">
+      <ul className="divide-y overflow-hidden rounded-lg border border-input">
         {options.map(({ itinerary, best_for }) => {
           const on = best_for.includes(selected);
           const transfers = Math.max(itinerary.rides - 1, 0);
@@ -35,14 +35,11 @@ export default function OptionList({
                 type="button"
                 aria-pressed={on}
                 onClick={() => onSelect(best_for[0])}
-                className={cn(
-                  "w-full rounded-xl border-2 p-4 text-left",
-                  on ? "border-foreground" : "border-border hover:border-muted-foreground"
-                )}
+                className={cn("w-full border-l-4 px-3.5 py-3 text-left focus-visible:-outline-offset-2", on ? "border-l-foreground" : "border-l-transparent hover:bg-accent")}
               >
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-semibold">{best_for.map((p) => LABEL[p]).join(", ")}</span>
-                  <span className="whitespace-nowrap text-lg font-extrabold tabular-nums">{formatDuration(itinerary.total_mins)}</span>
+                  <span className="whitespace-nowrap text-lg font-bold tabular-nums">{formatDuration(itinerary.total_mins)}</span>
                 </span>
                 <span className="mt-1.5 flex items-center justify-between gap-3">
                   <span className="flex flex-wrap items-center gap-1">

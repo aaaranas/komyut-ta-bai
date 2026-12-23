@@ -8,14 +8,15 @@ import {
 } from "@/core/evaluation/metrics";
 import { confidenceAdmitted, countOnlyAdmitted } from "@/core/evaluation/rules";
 import { labeledTestEvents, runLabeledTest, sensitivityAnalysis } from "@/core/evaluation/labeled-test";
-import { SCENARIOS, getScenario } from "@/core/evaluation/scenarios";
+import { SCENARIOS, getScenario, stopMissingRoute, type Scenario } from "@/core/evaluation/scenarios";
 import type { HazardSourceId, OfficialKind, OfficialObservation } from "@/core/hazards/types";
 import { compileConditions, planJourney } from "@/core/planner";
 import { effectsAt } from "@/core/snapshot";
 import { reportEvidence } from "@/core/sensing/events";
 import type { EvalSplit, EventStatus, LabelBasis, Report, ReportLabel, TruthLabel } from "@/core/sensing/types";
-import { getRoute, getStop } from "@/core/transit/catalog";
+import { getRoute, getStop, routesAt } from "@/core/transit/catalog";
 import { cebuDepartureTime, cebuInstant } from "@/core/transit/time";
+import { ensureDataset } from "@/server/dataset";
 import { HttpError, newId, pseudonymize } from "@/server/http";
 import { audit } from "@/server/audit";
 import { buildSnapshot, evaluateSensing, invalidateSnapshot } from "@/server/sensing";
@@ -44,7 +45,7 @@ export async function labOverview() {
       storage,
       now: now.toISOString(),
       replays_allowed: replaysAllowed(),
-      scenarios: SCENARIOS,
+      scenarios: SCENARIOS.map((scenario) => ({ ...scenario, needs_route_at: needsRouteAt(scenario) })),
       reports: [...db.reports]
         .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))
         .map((report) => ({
@@ -81,10 +82,19 @@ export async function labOverview() {
   });
 }
 
+/** Name of the stop a scenario needs a route at, when the dataset has none there. */
+function needsRouteAt(scenario: Scenario): string | null {
+  const stopId = stopMissingRoute(scenario, (id) => routesAt(id).length > 0);
+  return stopId && (getStop(stopId)?.name ?? stopId);
+}
+
 export async function loadScenario(scenarioId: string, actor: string) {
   if (!replaysAllowed()) throw new HttpError(403, "Replays are off on this deployment. Set KOMYUT_DEMO=on to allow them.");
   const scenario = getScenario(scenarioId);
   if (!scenario) throw new HttpError(404, "Unknown scenario.");
+  await ensureDataset();
+  const missing = needsRouteAt(scenario);
+  if (missing) throw new HttpError(409, `This scenario needs a route that stops at ${missing}. Add one first.`);
   const now = new Date();
   const at = (offset: number) => new Date(now.getTime() + offset * 60_000).toISOString();
   const replay = { scenario_id: scenario.id };
@@ -99,7 +109,7 @@ export async function loadScenario(scenarioId: string, actor: string) {
         category: step.category,
         kind: step.kind,
         stop_id: step.stop_id,
-        route_id: step.route_id,
+        route_id: step.on_route ? routesAt(step.stop_id)[0].id : null,
         details: step.details,
         contributor: pseudonymize(`replay:${scenario.id}:${step.actor}`),
         observed_at: at(step.offset_mins),
@@ -144,17 +154,19 @@ export async function loadScenario(scenarioId: string, actor: string) {
   return { loaded: scenario.id, reports: reports.length, official: official.length };
 }
 
-/** Clears existing replays, then loads every scenario. */
+/** Clears existing replays, then loads every scenario the dataset supports. */
 export async function loadAllScenarios(actor: string) {
   await clearReplays(actor);
   let totalReports = 0;
   let totalOfficial = 0;
-  for (const scenario of SCENARIOS) {
+  await ensureDataset();
+  const scenarios = SCENARIOS.filter((scenario) => !needsRouteAt(scenario));
+  for (const scenario of scenarios) {
     const result = await loadScenario(scenario.id, actor);
     totalReports += result.reports;
     totalOfficial += result.official;
   }
-  return { loaded_scenarios: SCENARIOS.length, reports: totalReports, official: totalOfficial };
+  return { loaded_scenarios: scenarios.length, reports: totalReports, official: totalOfficial };
 }
 
 /** Removes all replay data, leaving real contributions untouched. */

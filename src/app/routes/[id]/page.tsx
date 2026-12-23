@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/routes/[id]">): P
   const { id } = await params;
   await ensureDataset();
   const route = getRoute(id);
-  return { title: `${route?.name ?? "Route"} — Komyut ta Bai` };
+  return { title: `${route?.name ?? "Route"} | Komyut ta Bai` };
 }
 
 export default async function RouteDetailPage({ params }: PageProps<"/routes/[id]">) {
@@ -43,7 +43,7 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
       <div className="mt-3 flex items-start gap-3">
         <RoutePlate route={route} className="mt-1" />
         <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold leading-tight tracking-[-0.02em]">{routeTitle(route)}</h1>
+          <h1 className="text-2xl font-bold leading-tight">{routeTitle(route)}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {routeSubtitle(route)}
           </p>
@@ -51,7 +51,7 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
       </div>
 
       {unverified && (
-        <p className="mt-4 max-w-prose border-l-[3px] border-warn pl-3 text-sm">
+        <p className="mt-4 max-w-prose rounded-lg bg-warn-soft px-3 py-2.5 text-sm">
           <UnverifiedTag className="mr-1 text-sm" /> Imported from{" "}
           {route.provenance.source_url ? (
             <a href={route.provenance.source_url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
@@ -63,14 +63,14 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
           without a field check. Stop positions are approximate and fares and times are estimates.
         </p>
       )}
-      {route.notes && <p className="mt-4 max-w-prose border-l-[3px] border-input pl-3 text-sm text-muted-foreground">{route.notes}</p>}
+      {route.notes && <p className="mt-4 max-w-prose text-sm text-muted-foreground">{route.notes}</p>}
 
       <div className="mt-6 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-start md:gap-12">
         <div>
           <RouteFacts route={route} />
           <RouteSchedule service={route.service} />
           <RouteLiveStatus route={route} />
-          <div className="mt-8 h-72 overflow-hidden rounded-xl border">
+          <div className="mt-8 h-72 overflow-hidden rounded-lg border">
             <RouteMap stops={orderedStops} color={mode.hex} path={getRouteGeometry(route.id)} />
           </div>
         </div>

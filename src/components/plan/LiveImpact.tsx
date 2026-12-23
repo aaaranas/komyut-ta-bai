@@ -25,14 +25,13 @@ interface Props {
 const routeSignature = (itinerary: Itinerary) =>
   itinerary.legs.map((leg) => (leg.kind === "ride" ? leg.route.id : "walk")).join(">");
 
-function Notice({ tone, children }: { tone: "neutral" | "warn" | "ok"; children: React.ReactNode }) {
+function Notice({ tone, children }: { tone: "neutral" | "warn"; children: React.ReactNode }) {
   return (
     <p
       className={cn(
-        "border-l-[3px] py-0.5 pl-3 text-sm",
-        tone === "warn" && "border-warn",
-        tone === "ok" && "border-live",
-        tone === "neutral" && "border-input text-muted-foreground"
+        "text-sm",
+        tone === "warn" && "rounded-lg bg-warn-soft px-3 py-2.5 font-medium",
+        tone === "neutral" && "text-muted-foreground"
       )}
     >
       {children}
@@ -90,7 +89,7 @@ export default function LiveImpact({ status, baseline, live, usualToday, view, o
   if (events.length === 0) {
     return (
       <div className="space-y-2">
-        <Notice tone="ok">
+        <Notice tone="neutral">
           No verified problems reported on this trip{status === "stale" ? " (live data is not updating right now)" : ""}.
         </Notice>
         <ForecastNote alerts={forecasts} />
@@ -139,7 +138,7 @@ function EventList({ events }: { events: PublicEvent[] }) {
 function ForecastNote({ alerts }: { alerts: RainfallAlert[] }) {
   if (alerts.length === 0) return null;
   return (
-    <div className="border-l-[3px] border-forecast py-0.5 pl-3 text-sm">
+    <div className="text-sm">
       <p>
         {alerts.map((a) => `${RAINFALL_LEVEL_LABEL[a.level]} near ${a.label}`).join("; ")}. Estimate includes a small
         rain allowance. <ForecastTag className="ml-1 align-middle" />

@@ -41,12 +41,12 @@ export function Sheet({
         onClose?.();
       }}
       className={cn(
-        "m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-background p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-foreground shadow-xl backdrop:bg-black/50",
-        "sm:m-auto sm:max-w-md sm:rounded-2xl sm:p-6",
+        "m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-lg bg-background p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-foreground backdrop:bg-black/50",
+        "sm:m-auto sm:max-w-md sm:rounded-lg sm:p-6",
         className
       )}
     >
-      <h2 id={id} tabIndex={-1} className="outline-none text-lg font-extrabold leading-tight">
+      <h2 id={id} tabIndex={-1} className="outline-none text-lg font-bold leading-tight">
         {title}
       </h2>
       {children}

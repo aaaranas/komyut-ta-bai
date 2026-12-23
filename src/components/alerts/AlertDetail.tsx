@@ -57,7 +57,7 @@ export default function AlertDetail({ id }: { id: string }) {
         <p className="mt-6 text-muted-foreground">Alerts can&apos;t be loaded without a connection.</p>
       ) : (
         <div className="mt-6">
-          <h1 className="text-2xl font-extrabold tracking-tight">This alert has ended</h1>
+          <h1 className="text-2xl font-bold">This alert has ended</h1>
           <p className="mt-2 text-muted-foreground">It cleared or got too old, so it no longer changes any route.</p>
         </div>
       )}
@@ -76,10 +76,12 @@ function Detail({ event }: { event: PublicEvent }) {
 
   return (
     <article>
-      <span className="mt-2 block" style={{ color: hex }} aria-hidden="true">
-        <Icon className="size-8" />
-      </span>
-      <h1 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight">{eventHeadline(event.category, event.details)}</h1>
+      <h1 className="mt-2 flex items-start gap-2 text-2xl font-bold leading-tight">
+        <span className="mt-0.5 shrink-0" style={{ color: hex }} aria-hidden="true">
+          <Icon className="size-6" />
+        </span>
+        {eventHeadline(event.category, event.details)}
+      </h1>
       <p className="mt-1 text-base text-muted-foreground">{stop ? `${stop.name}, ${stop.municipality}` : event.stop_id}</p>
       {route && (
         <p className="mt-2 flex items-center gap-2 text-base">

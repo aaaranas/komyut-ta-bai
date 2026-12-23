@@ -29,7 +29,7 @@ export default function ItinerarySummary({ itinerary, origin, destination }: Pro
     <section aria-label="Trip summary">
       <div className="flex items-end justify-between gap-6">
         <div>
-          <p className="text-[2.5rem] font-extrabold leading-none tracking-[-0.03em] tabular-nums">
+          <p className="text-[2.5rem] font-bold leading-none tabular-nums">
             {formatDuration(itinerary.total_mins)}
           </p>
           <p className="mt-2 text-sm tabular-nums text-muted-foreground">
@@ -37,7 +37,7 @@ export default function ItinerarySummary({ itinerary, origin, destination }: Pro
           </p>
         </div>
         <div className="text-right">
-          <p className="text-2xl font-extrabold leading-none tabular-nums">{formatPeso(itinerary.fare)}</p>
+          <p className="text-2xl font-bold leading-none tabular-nums">{formatPeso(itinerary.fare)}</p>
           <p className="mt-2 text-sm tabular-nums text-muted-foreground">{formatPeso(itinerary.discounted_fare)} discounted</p>
         </div>
       </div>

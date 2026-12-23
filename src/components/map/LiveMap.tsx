@@ -9,7 +9,6 @@ import { allRoutes, getRoute, getRouteGeometry, getStop, orderedStopsOf, scopeOf
 import type { Mode } from "@/core/transit/types";
 import { formatAge, minutesBetween } from "@/core/transit/time";
 import { CATEGORY_CONFIG, MODE_CONFIG, MODE_ORDER, eventHeadline, routeCode, routeTitle } from "@/lib/presentation";
-import { cn } from "@/lib/utils";
 
 const LiveMapCanvas = dynamic(() => import("@/components/map/LiveMapCanvas"), {
   ssr: false,
@@ -84,31 +83,28 @@ export default function LiveMap() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border">
+      <div className="relative min-h-80 flex-1 overflow-hidden rounded-lg border">
         <div className="absolute inset-0">
           <LiveMapCanvas lines={lines} stops={stops} markers={markers} hidden={hidden} />
         </div>
       </div>
-      <div className="scrollbar-thin -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Show vehicles">
-        {modes.map((mode) => {
-          const off = hidden.includes(mode);
-          return (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={!off}
-              onClick={() => setHidden((current) => (off ? current.filter((m) => m !== mode) : [...current, mode]))}
-              className={cn(
-                "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium",
-                off && "border-dashed text-muted-foreground"
-              )}
-            >
-              <span className={cn("h-1.5 w-5 rounded-full", off && "opacity-30")} style={{ backgroundColor: MODE_CONFIG[mode].hex }} aria-hidden="true" />
+      {modes.length > 0 && (
+        <fieldset className="mt-2 flex flex-wrap gap-x-5">
+          <legend className="sr-only">Show vehicles</legend>
+          {modes.map((mode) => (
+            <label key={mode} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={!hidden.includes(mode)}
+                onChange={() => setHidden((current) => (current.includes(mode) ? current.filter((m) => m !== mode) : [...current, mode]))}
+                className="size-5 shrink-0"
+                style={{ accentColor: MODE_CONFIG[mode].hex }}
+              />
               {MODE_CONFIG[mode].label}
-            </button>
-          );
-        })}
-      </div>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <p className="mt-2 text-sm text-muted-foreground">
         {status === "unavailable"
           ? "No connection, so alerts and shared rides are missing."
@@ -118,8 +114,8 @@ export default function LiveMap() {
         </Link>
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Solid dots are verified, dashed rings are pending, plates are vehicles shared by riders at their nearest stop.
-        Dashed lines join stops where the exact road isn&apos;t traced yet.
+        Solid dots are verified, dashed rings are pending, plates are vehicles shared by riders at their nearest stop.{" "}
+        {modes.length > 0 ? "Dashed lines join stops where the exact road isn't traced yet." : "Routes are still being added."}
       </p>
     </div>
   );

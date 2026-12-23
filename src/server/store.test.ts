@@ -73,14 +73,14 @@ function contract(name: string, make: () => Promise<Store>) {
     it("round-trips every table, including nulls and optional fields", async () => {
       const store = await make();
       await store.write((db) => {
-        db.reports.push(report("r1"), report("r2", { route_id: "jeep-01k-outbound", distance_to_stop_m: 40, replay: { scenario_id: "x" } }));
+        db.reports.push(report("r1"), report("r2", { route_id: "route-1", distance_to_stop_m: 40, replay: { scenario_id: "x" } }));
         db.labels.push(label);
         db.official.push(official);
         db.validations.push(validation);
         Object.assign(db, structuredClone(extras));
       });
       const read = await store.read(strip);
-      assert.deepEqual(read.reports, [report("r1"), report("r2", { route_id: "jeep-01k-outbound", distance_to_stop_m: 40, replay: { scenario_id: "x" } })].sort((a, b) => a.id.localeCompare(b.id)).map((r) => JSON.parse(JSON.stringify(r))).sort((a, b) => a.id.localeCompare(b.id)));
+      assert.deepEqual(read.reports, [report("r1"), report("r2", { route_id: "route-1", distance_to_stop_m: 40, replay: { scenario_id: "x" } })].sort((a, b) => a.id.localeCompare(b.id)).map((r) => JSON.parse(JSON.stringify(r))).sort((a, b) => a.id.localeCompare(b.id)));
       assert.deepEqual(read.labels, [label]);
       assert.deepEqual(read.official, [official]);
       assert.deepEqual(read.validations, [validation]);

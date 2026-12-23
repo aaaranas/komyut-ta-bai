@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { getGraph, planJourney } from "@/core/planner";
 import { edgesFrom } from "@/core/planner/graph";
-import { getRoute, scopeOf, stopInScope, allStops } from "@/core/transit/catalog";
+import { BUNDLED_DATASET, allStops, getRoute, installDataset, scopeOf, stopInScope } from "@/core/transit/catalog";
+import { TEST_DATASET } from "@/core/transit/fixture";
 import { METRO_CEBU_LGUS, inMetroCebu, lguKey } from "@/core/transit/scope";
 
 const at = (municipality: string, lat = 10.3, lng = 123.9) => ({ municipality, lat, lng });
 
 describe("Metro Cebu scope", () => {
+  before(() => installDataset(TEST_DATASET));
+  after(() => installDataset(BUNDLED_DATASET));
+
   it("lists the 7 cities and 6 municipalities", () => {
     assert.equal(METRO_CEBU_LGUS.filter((l) => l.kind === "city").length, 7);
     assert.equal(METRO_CEBU_LGUS.filter((l) => l.kind === "municipality").length, 6);
@@ -32,20 +36,17 @@ describe("Metro Cebu scope", () => {
     assert.ok(allStops().some((s) => s.id === "argao-terminal"), "records are not deleted");
     assert.ok(!stopInScope("argao-terminal"));
     assert.ok(stopInScope("csbt"));
-    assert.equal(scopeOf(getRoute("ceres-argao-csbt")!), "partial");
-    assert.equal(scopeOf(getRoute("ceres-cnbt-hagnaya")!), "partial");
-    assert.equal(scopeOf(getRoute("ferry-hagnaya-santafe")!), "out");
-    assert.equal(scopeOf(getRoute("ferry-danao-consuelo")!), "out");
+    assert.equal(scopeOf(getRoute("test-south")!), "partial");
+    assert.equal(scopeOf(getRoute("test-ferry")!), "out");
+    assert.equal(scopeOf(getRoute("test-direct")!), "metro");
   });
 
   it("routes only the Metro Cebu segments of a provincial route", () => {
     const graph = getGraph();
     assert.ok(!graph.stops.has("argao-terminal"));
-    const fromCarcar = edgesFrom(graph, "carcar-rotunda").filter((e) => e.kind === "ride" && e.route_id === "ceres-argao-csbt");
+    const fromCarcar = edgesFrom(graph, "carcar-rotunda").filter((e) => e.kind === "ride" && e.route_id === "test-south");
     assert.ok(fromCarcar.some((e) => e.to === "naga"));
     assert.ok(!fromCarcar.some((e) => e.to === "sibonga"));
-    const fromDanao = edgesFrom(graph, "danao-terminal").filter((e) => e.kind === "ride" && e.route_id === "ceres-cnbt-hagnaya");
-    assert.ok(!fromDanao.some((e) => e.to === "carmen"));
     assert.equal(planJourney({ origin: "csbt", destination: "argao-terminal", preference: "fastest", depart: { dow: 2, minutes: 8 * 60 } }).status, "unknown_stop");
     assert.equal(planJourney({ origin: "csbt", destination: "carcar-rotunda", preference: "fastest", depart: { dow: 2, minutes: 8 * 60 } }).status, "ok");
   });

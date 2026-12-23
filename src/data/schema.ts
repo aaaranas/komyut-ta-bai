@@ -88,19 +88,3 @@ export interface TransferRecord {
   walk_minutes: number;
   notes?: string;
 }
-
-/**
- * A route scraped from an external source that hasn't been field-verified.
- * Kept only as regeneration input for `scripts/build-jeepney-data.ts`.
- */
-export interface ExperimentalRoute {
-  code: string;
-  mode: Mode;
-  /** Endpoint summary, e.g. "Urgello St ⇄ North Bus Terminal". */
-  summary: string;
-  /** Raw path descriptions from the source (outbound first, then return). */
-  paths: string[];
-  source_url: string;
-  fetched_date: string;
-  status: "unverified";
-}

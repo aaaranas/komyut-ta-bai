@@ -167,7 +167,7 @@ export default function ReportFlow() {
     return (
       <div className="mt-8">
         <StatusLabel status={status} />
-        <h2 className="mt-2 text-xl font-extrabold tracking-tight">
+        <h2 className="mt-2 text-xl font-bold">
           {status === "withdrawn" ? "Report withdrawn" : "Salamat, bai. Report sent."}
         </h2>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
@@ -197,7 +197,7 @@ export default function ReportFlow() {
 
   if (account?.suspended) {
     return (
-      <p className="mt-6 rounded-xl border p-4 text-base">
+      <p className="mt-6 rounded-lg border p-4 text-base">
         This account can&apos;t send reports while the researcher reviews it. You can still plan trips.
       </p>
     );
@@ -206,14 +206,14 @@ export default function ReportFlow() {
   return (
     <div>
       {account?.tester && (
-        <label className="mt-6 block rounded-xl border-2 border-dashed border-foreground p-4 text-sm">
+        <label className="mt-6 block rounded-lg border-2 border-dashed border-foreground p-4 text-sm">
           <span className="font-semibold">Test mode.</span> Your reports go to the study only and are never public.
           <span className="mt-3 block font-medium">Script reference, e.g. T-001</span>
           <Input value={testRef} maxLength={40} onChange={(event) => setTestRef(event.target.value)} className="mt-1 h-11" />
         </label>
       )}
       <Step number={1} title="What's happening?">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="divide-y overflow-hidden rounded-lg border border-input">
           {REPORT_CATEGORIES.map((key) => {
             const config = CATEGORY_CONFIG[key];
             const selected = category === key;
@@ -228,16 +228,16 @@ export default function ReportFlow() {
                   setError(null);
                 }}
                 className={cn(
-                  "flex min-h-[5.5rem] flex-col gap-2.5 rounded-xl border p-3.5 text-left transition-colors",
-                  selected ? "border-foreground ring-1 ring-foreground" : "border-input hover:bg-accent"
+                  "flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left focus-visible:-outline-offset-2",
+                  selected ? "bg-foreground text-background" : "hover:bg-accent"
                 )}
               >
-                <span style={{ color: config.hex }} aria-hidden="true">
+                <span className="shrink-0" style={selected ? undefined : { color: config.hex }} aria-hidden="true">
                   <config.Icon className="size-5" />
                 </span>
                 <span>
-                  <span className="block text-[0.9375rem] font-semibold leading-tight">{config.label}</span>
-                  <span className="block text-sm text-muted-foreground">{config.prompt}</span>
+                  <span className="block font-semibold leading-tight">{config.label}</span>
+                  <span className={cn("block text-sm", !selected && "text-muted-foreground")}>{config.prompt}</span>
                 </span>
               </button>
             );

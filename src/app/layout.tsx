@@ -3,7 +3,7 @@ import { Overpass } from "next/font/google";
 import Link from "next/link";
 import { DesktopNav, MobileTabBar } from "@/components/layout/AppNav";
 import InstallPrompt from "@/components/layout/InstallPrompt";
-import LiveStatusPill from "@/components/layout/LiveStatusPill";
+import LiveStatus from "@/components/layout/LiveStatus";
 import OfflineIndicator from "@/components/layout/OfflineIndicator";
 import ThemeToggle from "@/components/layout/ThemeToggle";
 import WelcomeSheet from "@/components/layout/WelcomeSheet";
@@ -62,14 +62,14 @@ export default function RootLayout({
               <DatasetProvider>
                 <TripProvider>
                   <OfflineIndicator />
-                  <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+                  <header className="sticky top-0 z-30 border-b bg-background">
                     <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4">
-                      <Link href="/" className="inline-flex min-h-11 items-center text-lg font-extrabold tracking-tight">
+                      <Link href="/" className="inline-flex min-h-11 items-center text-lg font-bold">
                         Komyut ta Bai
                       </Link>
                       <div className="flex items-center gap-3">
                         <DesktopNav />
-                        <LiveStatusPill />
+                        <LiveStatus />
                         <ThemeToggle />
                       </div>
                     </div>

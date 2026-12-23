@@ -1,8 +1,8 @@
-# Komyut ta Bai 🚌⛴️
+# Komyut ta Bai
 
-**Asa ta, Bai?** — A multimodal transit planner for Metro Cebu with a participatory sensing layer.
+A multimodal transit planner for Metro Cebu with a participatory sensing layer.
 
-Komyut ta Bai plans trips across Metro Cebu on jeepneys, modern jeepneys, MyBus, V-hires, and the Metro Cebu stretches of provincial buses, using a curated dataset and a graph-based planner. Commuters report **delays, flooding, full vehicles, and road problems**. A report is pending until enough independent evidence agrees; then it is verified and changes routes in proportion to its confidence.
+Komyut ta Bai plans trips on Metro Cebu's public transportation, using a curated dataset and a graph-based planner. Commuters report **delays, flooding, full vehicles, and road problems**. A report is pending until enough independent evidence agrees; then it is verified and changes routes in proportion to its confidence.
 
 It is the software artifact for the thesis *“Komyut ta Bai: A Participatory Sensing Framework for Real-Time Transit Data Enrichment in Cebu’s Informal Public Transportation Network”* (UP Cebu).
 
@@ -12,7 +12,7 @@ It is the software artifact for the thesis *“Komyut ta Bai: A Participatory Se
 | [docs/DATASET.md](docs/DATASET.md) | Adding routes and stops with QGIS |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Setting up and running the pilot, backups, closing the study |
 
-> **Scope: Metro Cebu** — the cities of Carcar, Cebu, Danao, Lapu-Lapu, Mandaue, Naga, and Talisay, and the municipalities of Compostela, Consolacion, Cordova, Liloan, Minglanilla, and San Fernando. Provincial buses are routed only along their Metro Cebu stops; ferries leaving the area are listed but not planned. No dataset record is deleted: out-of-scope records are flagged (`npm run validate` reports them).
+> **Scope: Metro Cebu** — the cities of Carcar, Cebu, Danao, Lapu-Lapu, Mandaue, Naga, and Talisay, and the municipalities of Compostela, Consolacion, Cordova, Liloan, Minglanilla, and San Fernando. A route that leaves the area is planned only between its Metro Cebu stops. Out-of-scope records are flagged, not deleted (`npm run validate` reports them).
 
 ## Features
 
@@ -32,7 +32,7 @@ It is the software artifact for the thesis *“Komyut ta Bai: A Participatory Se
 - **Official records** — no live government feed is connected. Records entered by hand are labeled "Official (manual)".
 - **Research console** (`/lab`) — dataset import and snapshots, account review, pilot testers, labels, field rides, rule comparison, sensitivity analysis, CSV exports, an action log, and replay scenarios.
 
-**Not there yet:** Cebu BRT is supported as a mode but has no route data. Most jeepney routes are still unverified. Notifications arrive only while the app is open.
+**Not there yet:** the dataset ships with stops but **no routes**. Until routes are added ([how](docs/DATASET.md)), the app says so and plans no trips; flood and road reports, alerts, and the map work. Notifications arrive only while the app is open.
 
 ## Tech stack
 
@@ -111,7 +111,7 @@ src/app/             pages: plan, trip, map, routes, report, alerts, me, interes
 src/components/      UI grouped by feature
 src/data/            the curated dataset (authoring format in schema.ts)
 prisma/              schema and migrations (PostgreSQL)
-scripts/             data checks, benchmark, generators, JSON → Postgres import
+scripts/             data checks, benchmark, JSON → Postgres import
 e2e/                 browser smoke tests
 ```
 

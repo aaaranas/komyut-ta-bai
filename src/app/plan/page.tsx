@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import PlanView from "@/components/plan/PlanView";
 
 export const metadata: Metadata = {
-  title: "Journey plan — Komyut ta Bai",
+  title: "Journey plan | Komyut ta Bai",
 };
 
 export default function PlanPage() {

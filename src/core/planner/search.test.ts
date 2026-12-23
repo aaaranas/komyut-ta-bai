@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { compileConditions } from "@/core/planner/conditions";
 import { buildGraph } from "@/core/planner/graph";
 import { planJourney, retimeItinerary } from "@/core/planner";
 import { planOnGraph, planOptionsOnGraph, retimeOnGraph } from "@/core/planner/search";
 import type { PlanRequest } from "@/core/planner/types";
+import { BUNDLED_DATASET, installDataset } from "@/core/transit/catalog";
+import { TEST_DATASET } from "@/core/transit/fixture";
 import { normalizeNetwork } from "@/core/transit/normalize";
 import type { RouteRecord, StopRecord } from "@/data/schema";
 
@@ -177,9 +179,12 @@ describe("preferences and filters", () => {
   });
 });
 
-describe("curated dataset", () => {
+describe("an installed dataset", () => {
+  before(() => installDataset(TEST_DATASET));
+  after(() => installDataset(BUNDLED_DATASET));
+
   it("crosses Metro Cebu on the provincial buses' Metro Cebu segments", () => {
-    const request = { origin: "carcar-rotunda", destination: "danao-terminal", preference: "fastest" as const, depart: at(6 * 60) };
+    const request = { origin: "carcar-rotunda", destination: "mybus-parkmall", preference: "fastest" as const, depart: at(6 * 60) };
     const outcome = planJourney(request);
     assert.equal(outcome.status, "ok");
     if (outcome.status !== "ok") return;
@@ -194,12 +199,13 @@ describe("curated dataset", () => {
   });
 
   it("finds a cheapest plan no slower than the bound", () => {
-    const base = { origin: "mybus-anjo-world", destination: "mybus-parkmall", depart: at(9 * 60) };
+    const base = { origin: "mybus-talisay-city-hall", destination: "mybus-sm-city-cebu", depart: at(9 * 60) };
     const fastest = planJourney({ ...base, preference: "fastest" });
     const cheapest = planJourney({ ...base, preference: "cheapest" });
     assert.equal(fastest.status, "ok");
     assert.equal(cheapest.status, "ok");
     if (fastest.status !== "ok" || cheapest.status !== "ok") return;
-    assert.ok(cheapest.itinerary.fare <= fastest.itinerary.fare);
+    assert.equal(fastest.itinerary.fare, 40);
+    assert.equal(cheapest.itinerary.fare, 15);
   });
 });

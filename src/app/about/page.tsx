@@ -4,7 +4,7 @@ import { CATEGORY_POLICY, DEFAULT_PARAMS } from "@/core/sensing/policy";
 import { formatDuration } from "@/core/transit/time";
 
 export const metadata: Metadata = {
-  title: "About — Komyut ta Bai",
+  title: "About | Komyut ta Bai",
 };
 
 const FORMULA = "mt-2 block overflow-x-auto rounded-lg bg-muted px-4 py-3 font-mono text-sm";
@@ -22,7 +22,7 @@ export default function AboutPage() {
   const percent = (value: number) => `${Math.round(value * 100)}%`;
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-8">
-      <h1 className="text-[2rem] font-extrabold leading-tight tracking-[-0.025em]">About</h1>
+      <h1 className="text-2xl font-bold">About</h1>
       <p className="mt-4 max-w-prose text-base font-semibold leading-snug">
         Komyut ta Bai: A Participatory Sensing Framework for Real-Time Transit Data Enrichment in Cebu&apos;s Informal
         Public Transportation Network
@@ -34,13 +34,16 @@ export default function AboutPage() {
 
       <Section title="What it does">
         <p>
-          It plans trips by jeepney, modern jeepney, MyBus, V-hire, and bus within Metro Cebu, then adjusts them with what
-          commuters report: delays, floods, full vehicles, and road problems. Phones are the sensors, so no equipment is
+          It plans trips on Metro Cebu&apos;s public transportation, then adjusts them with what commuters report: delays,
+          floods, full vehicles, and road problems. Phones are the sensors, so no equipment is
           installed in vehicles.
         </p>
         <p>
-          The Cebu BRT is part of the study, but its route data are not in the app yet. Provincial buses are planned only
-          between their Metro Cebu stops, and ferries leaving the area are listed but not planned.
+          Routes are added one by one as they are checked, and the{" "}
+          <Link href="/routes" className="font-medium underline underline-offset-4">
+            route list
+          </Link>{" "}
+          shows what is covered so far. Trips are planned only between stops in Metro Cebu.
         </p>
         <p>It needs an internet connection. It is a pilot for research, not an official service.</p>
       </Section>

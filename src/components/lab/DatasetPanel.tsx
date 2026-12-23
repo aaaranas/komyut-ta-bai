@@ -99,7 +99,7 @@ export default function DatasetPanel() {
           <span className="font-mono">{data.active.version}</span>: {data.active.stops} stops, {data.active.routes} routes.
           {data.active.no_tier > 0 && ` ${data.active.no_tier} routes have no source tier.`}
         </p>
-        <table className="mt-3 w-full max-w-md text-left text-sm">
+        {data.active.modes.length > 0 && <table className="mt-3 w-full max-w-md text-left text-sm">
           <thead className="text-xs text-muted-foreground">
             <tr>
               <th className="py-1.5">Mode</th>
@@ -118,7 +118,7 @@ export default function DatasetPanel() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>}
       </Section>
 
       <Section title="Import QGIS layers">
@@ -146,7 +146,7 @@ export default function DatasetPanel() {
             { value: "replace", label: "Replace everything" },
           ]}
         />
-        <Input aria-label="Note" placeholder="Note, e.g. MyBus corridors verified" value={note} onChange={(e) => setNote(e.target.value)} className="mt-3" />
+        <Input aria-label="Note" placeholder="Note, e.g. southern corridor verified" value={note} onChange={(e) => setNote(e.target.value)} className="mt-3" />
         <div className="mt-3 flex gap-2">
           <Button variant="outline" disabled={busy || (!stops && !routes)} onClick={() => void upload(true)}>
             Check only
@@ -156,7 +156,7 @@ export default function DatasetPanel() {
           </Button>
         </div>
         {result && (
-          <div className="mt-4 rounded-xl border p-4" role="status">
+          <div className="mt-4 rounded-lg border p-4" role="status">
             <p className="text-sm font-semibold">
               {result.stored
                 ? "Stored. Activate it below to use it in the app."

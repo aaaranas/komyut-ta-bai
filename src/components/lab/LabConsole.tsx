@@ -40,7 +40,7 @@ function Metric({ label, value, note }: { label: string; value: string; note?: s
   return (
     <div className="border-t pt-2">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-2xl font-extrabold tabular-nums">{value}</p>
+      <p className="mt-0.5 text-2xl font-bold tabular-nums">{value}</p>
       {note && <p className="text-[0.6875rem] text-muted-foreground">{note}</p>}
     </div>
   );
@@ -71,7 +71,7 @@ function RuleComparisonTable({ rules }: { rules: RuleRow[] }) {
       {split === "test" && (
         <p className="mt-1 text-xs text-warn">Held-out test set: look at it once, after parameters are frozen.</p>
       )}
-      <div className="mt-2 overflow-x-auto rounded-xl border">
+      <div className="mt-2 overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[480px] text-left text-sm">
           <thead className="text-xs text-muted-foreground">
             <tr>
@@ -137,7 +137,7 @@ function SensitivityTable({ rows }: { rows: Overview["metrics"]["sensitivity"] }
   return (
     <details className="mt-6">
       <summary className="cursor-pointer py-2 text-sm font-semibold">Parameter sensitivity on the development set</summary>
-      <div className="overflow-x-auto rounded-xl border">
+      <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[480px] text-left text-sm">
           <thead className="text-xs text-muted-foreground">
             <tr>
@@ -169,7 +169,7 @@ function SensitivityTable({ rows }: { rows: Overview["metrics"]["sensitivity"] }
 function LabelImport({ disabled, onImport }: { disabled: boolean; onImport: (csv: string) => Promise<void> }) {
   const [csv, setCsv] = useState("");
   return (
-    <details className="mb-4 rounded-xl border p-4">
+    <details className="mb-4 rounded-lg border p-4">
       <summary className="cursor-pointer text-sm font-semibold">Label scripted test reports from a CSV</summary>
       <p className="mt-2 text-sm text-muted-foreground">
         One line per report: the reference the tester entered, true or false, and warmup, dev, or test.
@@ -264,7 +264,7 @@ export default function LabConsole() {
 
   return (
     <div>
-      <p className="mt-4 max-w-prose border-l-[3px] border-warn pl-3 text-sm">
+      <p className="mt-4 max-w-prose rounded-lg bg-warn-soft px-3 py-2.5 text-sm">
         {identity?.mode === "google"
           ? "Signed in as a researcher (KOMYUT_RESEARCHER_EMAILS). "
           : "Dev mode: Google sign-in isn't configured, so the lab is gated only by KOMYUT_LAB_KEY when it is set. "}
@@ -339,7 +339,7 @@ function Evaluation({
         )}
         <SensitivityTable rows={sensitivity} />
 
-        <div className="mt-3 overflow-x-auto rounded-xl border">
+        <div className="mt-3 overflow-x-auto rounded-lg border">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="text-xs text-muted-foreground">
               <tr>
@@ -404,11 +404,14 @@ function Evaluation({
               <Button
                 size="sm"
                 className="mt-2"
-                disabled={busy || !data.replays_allowed}
+                disabled={busy || !data.replays_allowed || scenario.needs_route_at !== null}
                 onClick={() => void run(() => api.labPost("scenarios", { scenario_id: scenario.id }))}
               >
                 Load
               </Button>
+              {scenario.needs_route_at && (
+                <p className="mt-1 text-xs text-muted-foreground">Needs a route that stops at {scenario.needs_route_at}.</p>
+              )}
             </li>
           ))}
         </ul>

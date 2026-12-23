@@ -11,7 +11,7 @@ import { useConsent } from "@/lib/consent";
 
 const JourneyMap = dynamic(() => import("@/components/plan/JourneyMap"), {
   ssr: false,
-  loading: () => <div className="h-64 w-full rounded-xl bg-muted" />,
+  loading: () => <div className="h-64 w-full rounded-lg bg-muted" />,
 });
 
 /** The trip under way: steps, "I'm on this ride", and what is being shared. */
@@ -22,7 +22,7 @@ export default function TripView() {
   if (!trip) {
     return (
       <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-8">
-        <h1 className="text-2xl font-extrabold tracking-tight">No active trip</h1>
+        <h1 className="text-2xl font-bold">No active trip</h1>
         <p className="mt-2 text-muted-foreground">Plan a trip and tap Start trip to follow it here and get alerts along the way.</p>
         <Button asChild size="lg" className="mt-5">
           <Link href="/">Plan a trip</Link>
@@ -34,7 +34,7 @@ export default function TripView() {
   const sharing = allows(consent, "ride_sharing");
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-6">
-      <h1 className="text-2xl font-extrabold leading-tight tracking-tight">
+      <h1 className="text-2xl font-bold leading-tight">
         To {getStop(trip.destination_id)?.name}
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">

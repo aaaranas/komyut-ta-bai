@@ -7,8 +7,9 @@
 3. **Environment variables.** Set `KOMYUT_PSEUDONYM_SALT` (never change it afterwards: that detaches every account from its reports), `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `KOMYUT_RESEARCHER_EMAILS`, `DATABASE_URL`, and `KOMYUT_DELETE_DATA_AFTER`. Leave `KOMYUT_DEMO` unset.
 4. **Two-factor.** Turn on 2-Step Verification for each Google account in `KOMYUT_RESEARCHER_EMAILS`, and for the hosting and database accounts. The app can't check this.
 5. **Health check.** `GET /api/health` should say `"ready_for_study": true`. Otherwise `warnings` says what is missing.
-6. **Response times.** `npm run bench -- --url <preview address>` checks the study's targets with 100 simulated phones. Use a preview deployment, not one people are using.
-7. **Real phones.** On an Android phone and an iPhone: plan a trip, sign in, report, start a trip, lock and unlock the screen, end it, and delete the account.
+6. **Routes.** Add them first ([DATASET.md](DATASET.md)); without any, no trip can be planned.
+7. **Response times.** `npm run bench -- --url <preview address>` checks the study's targets with 100 simulated phones. Use a preview deployment, not one people are using.
+8. **Real phones.** On an Android phone and an iPhone: plan a trip, sign in, report, start a trip, lock and unlock the screen, end it, and delete the account.
 
 `/interest` stays closed until `KOMYUT_INTEREST=on`. Open it only after ethics clearance.
 

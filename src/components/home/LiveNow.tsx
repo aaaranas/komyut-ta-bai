@@ -17,11 +17,11 @@ export default function LiveNow() {
     <section aria-labelledby="live-now">
       <div className="flex items-baseline justify-between">
         <h2 id="live-now" className="text-base font-bold">
-          Live now
+          Alerts
         </h2>
         {events.length > 0 && (
           <Link href="/alerts" className="text-sm text-muted-foreground hover:text-foreground">
-            All {events.length} alerts
+            See all {events.length}
           </Link>
         )}
       </div>
@@ -47,15 +47,9 @@ export default function LiveNow() {
         </ul>
       )}
 
-      <div className="mt-4 flex items-center justify-between gap-4 rounded-xl bg-muted px-4 py-3.5">
-        <p className="text-sm">
-          <span className="font-semibold">On the road and something&apos;s wrong?</span>{" "}
-          <span className="text-muted-foreground">Report a delay, flood, full ride, or road problem.</span>
-        </p>
-        <Button asChild className="shrink-0">
-          <Link href="/report">Report</Link>
-        </Button>
-      </div>
+      <Button asChild variant="outline" className="mt-3">
+        <Link href="/report">Report a problem</Link>
+      </Button>
     </section>
   );
 }

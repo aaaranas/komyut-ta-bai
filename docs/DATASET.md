@@ -4,7 +4,7 @@ The planner reads one dataset at a time: the copy in [`src/data/`](../src/data/)
 
 ## Workflow with QGIS
 
-1. Get the current layers, from the console (**Download stops**, **Download routes**) or with `npm run dataset -- export layers`.
+1. Get the current layers, from the console (**Download stops**, **Download routes**) or with `npm run dataset -- export layers`. While there are no routes, the routes layer is empty: make a new line layer with the attributes [below](#routes-layer-lines).
 2. Open them in QGIS and edit. Trace routes along the road and place stops where vehicles actually stop.
 3. Export each layer as **GeoJSON** in **EPSG:4326 (WGS 84)**.
 4. Check without uploading: `npm run dataset -- check --stops stops.geojson --routes routes.geojson`.
@@ -51,4 +51,33 @@ Never fill in a fare, headway, or stop that has no source. Leave the record `unv
 
 [`src/data/schema.ts`](../src/data/schema.ts) defines the authoring format. Edit `stops.ts`, `routes.ts`, or `transfers.ts`, then run `npm run validate` (`-- --verbose` lists every warning). Stops of different routes within 250 m are linked for walking automatically. Out-of-scope records are flagged, never deleted.
 
-`src/data/experimental/cebu-city-jeepneys.ts` holds route descriptions from cebujeepneys.weebly.com. `npx tsx scripts/build-jeepney-data.ts` geocodes them into `src/data/generated/`. They are marked **unverified** throughout the app until field-checked.
+The stops come from earlier field work, OpenStreetMap place names, and approximate positions. Ids starting with `cj-` were geocoded by name only: check them on a map before using them in a route.
+
+### Adding a route in code
+
+`src/data/routes.ts` starts empty. Each route is one object in the `routes` list. Replace every value below with what you recorded:
+
+```ts
+{
+  id: "my-route-outbound",          // permanent; reports refer to it
+  name: "Jeepney 00X First stop – Last stop",
+  mode: "jeepney",
+  operator: "Operator name",
+  direction: "one_way",             // add a second record for the return trip
+  stops: [
+    { stop_id: "first-stop-id", sequence: 1 },
+    { stop_id: "last-stop-id", sequence: 2 },
+  ],
+  fare: { base_fare: 0, per_km: 0 }, // or { base_fare: 0, flat: true }
+  duration_mins: 0,
+  frequency_mins: 0,
+  first_trip: "05:00",
+  last_trip: "21:00",
+  verified_date: "2026-01-01",
+  source: "Field ride",
+  source_tier: 1,
+  // unverified: true,              // until it is checked in the field
+},
+```
+
+Then run `npm run validate`. A route whose stops are missing or whose times are wrong is refused.

@@ -46,7 +46,7 @@ The feasibility rules are written into the search, not hidden in a combined scor
 
 A 3-minute transfer friction exists only inside the search and never appears in reported times.
 
-GTFS separates exact timetables from frequency-based service. Informal services are therefore modeled with headway windows, and the dataset records how each headway was established (`published`, `observed`, or `estimate`). Ferries are currently marked `estimate`.
+GTFS separates exact timetables from frequency-based service. Informal services are therefore modeled with headway windows, and the dataset records how each headway was established (`published`, `observed`, or `estimate`).
 
 ### Dataset snapshots
 

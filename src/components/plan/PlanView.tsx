@@ -16,14 +16,14 @@ import ModeFilter, { parseModes } from "@/components/search/ModeFilter";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { PREFERENCES, planJourney, planOptions, retimeItinerary, type PlanRequest, type Preference } from "@/core/planner";
-import { getStop } from "@/core/transit/catalog";
+import { getStop, plannableModes } from "@/core/transit/catalog";
 import { departureTimeOf, formatClock, parseLocalDateTime } from "@/core/transit/time";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { isSaved, toggleSaved, useSavedTrips } from "@/lib/saved-trips";
 
 const JourneyMap = dynamic(() => import("@/components/plan/JourneyMap"), {
   ssr: false,
-  loading: () => <div className="h-56 w-full rounded-xl bg-muted md:h-full" />,
+  loading: () => <div className="h-56 w-full rounded-lg bg-muted md:h-full" />,
 });
 
 type RideLimit = "any" | "2" | "1";
@@ -115,7 +115,7 @@ export default function PlanView() {
 
       <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:gap-12">
         <div>
-          <h1 className="mt-1 text-2xl font-extrabold leading-tight tracking-[-0.02em]">
+          <h1 className="mt-1 text-2xl font-bold leading-tight">
             {origin?.name ?? "Unknown stop"}
             <span className="block font-semibold text-muted-foreground">to {destination?.name ?? "unknown stop"}</span>
           </h1>
@@ -123,7 +123,7 @@ export default function PlanView() {
             {dateLabel}, {formatClock(request.depart.minutes)}
           </p>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          {plannableModes().size > 0 && <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="outline" size="lg" className="px-4 text-sm" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
               <SlidersHorizontal />
               Vehicles and transfers{filtered && " (on)"}
@@ -134,9 +134,9 @@ export default function PlanView() {
                 {isTripSaved ? "Saved" : "Save trip"}
               </Button>
             )}
-          </div>
+          </div>}
           {filtersOpen && (
-            <div className="mt-3 space-y-4 rounded-xl border p-4">
+            <div className="mt-3 space-y-4 border-y py-4">
               <ModeFilter value={modes} onChange={(next) => update({ modes: next ? next.join(",") : null })} />
               <div>
                 <p className="mb-2 text-sm font-semibold">Transfers</p>

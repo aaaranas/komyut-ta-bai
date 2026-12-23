@@ -149,7 +149,7 @@ export function validateDataset({ stops, routes, transfers, geometry }: DatasetR
   const byId = new Map(stops.map((stop) => [stop.id, stop]));
   const issues: ValidationIssue[] = [
     ...(stops.length === 0 ? [error("empty", "The dataset has no stops.")] : []),
-    ...(routes.length === 0 ? [error("empty", "The dataset has no routes.")] : []),
+    ...(routes.length === 0 ? [warning("no_routes", "The dataset has no routes yet, so no trips can be planned.")] : []),
     ...duplicates(stops.map((stop) => stop.id), "Stop"),
     ...duplicates(routes.map((route) => route.id), "Route"),
     ...stops.flatMap(checkStop),
@@ -164,7 +164,8 @@ export function validateDataset({ stops, routes, transfers, geometry }: DatasetR
     ]),
   ];
   let unreachable = 0;
-  if (!issues.some((issue) => issue.level === "error")) {
+  // Without routes, every stop is unserved; the one warning above says enough.
+  if (routes.length > 0 && !issues.some((issue) => issue.level === "error")) {
     const network = normalizeNetwork(stops, routes, transfers);
     for (const route of network.routes) {
       if (route.service.kind !== "frequency") continue;

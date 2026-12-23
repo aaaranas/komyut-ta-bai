@@ -9,7 +9,7 @@
  * server; it exits non-zero when a target is missed or a request fails.
  */
 import { planOptions } from "../src/core/planner";
-import { scopedStops } from "../src/core/transit/catalog";
+import { allRoutes, scopedStops } from "../src/core/transit/catalog";
 import { quantile } from "../src/core/evaluation/stats";
 
 const MEDIAN_TARGET_MS = 1_000;
@@ -43,6 +43,10 @@ function sequence(seed: number) {
 }
 
 function benchmarkPlanner(): boolean {
+  if (allRoutes().length === 0) {
+    console.log("Route query: skipped, the bundled dataset has no routes yet.");
+    return true;
+  }
   const stops = scopedStops();
   const next = sequence(2026);
   const times: number[] = [];

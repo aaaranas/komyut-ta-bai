@@ -1,11 +1,8 @@
-import type { RouteRecord, StopRecord } from "@/data/schema";
+import type { StopRecord } from "@/data/schema";
 
 /**
- * Verified jeepney / e-jeepney routes. Stops unique to these routes are
- * defined here; stops that co-locate with the MyBus network or the curated
- * corridors are referenced by their existing ids (e.g. "mybus-sm-city-cebu",
- * "csbt") so the networks connect at those shared landmarks. Coordinates are
- * approximate (good to ~100–300 m) pending field survey.
+ * Jeepney and e-jeepney stops. Coordinates are approximate (good to
+ * ~100–300 m) pending field survey.
  */
 export const jeepneyStops: StopRecord[] = [
   // ── 01K (downtown Cebu City → Mandaue) ──
@@ -67,102 +64,4 @@ export const jeepneyStops: StopRecord[] = [
   { id: "jeep-mary-help", name: "Mary Help of Christians School", lat: 10.2435, lng: 123.7935, municipality: "Minglanilla", type: "street_stop" },
   { id: "jeep-gaisano-minglanilla", name: "Gaisano Minglanilla", lat: 10.245, lng: 123.795, municipality: "Minglanilla", type: "street_stop" },
   { id: "jeep-la-nueva", name: "La Nueva Minglanilla", lat: 10.2452, lng: 123.796, municipality: "Minglanilla", type: "street_stop" },
-];
-
-const seq = (ids: string[]) =>
-  ids.map((stop_id, index) => ({ stop_id, sequence: index + 1 }));
-
-export const jeepneyRoutes: RouteRecord[] = [
-  {
-    id: "jeep-01k-outbound",
-    name: "Jeepney 01K · Urgello → Parkmall",
-    mode: "jeepney",
-    operator: "Cebu Jeepney 01K",
-    fare: { base_fare: 13, per_km: 1.8 },
-    duration_mins: 45,
-    frequency_mins: 8,
-    first_trip: "05:00",
-    last_trip: "22:00",
-    verified_date: "2026-06-16",
-    direction: "one_way",
-    stops: seq([
-      "jeep-urgello", "jeep-sacred-heart", "jeep-southwestern-u",
-      "jeep-elizabeth-mall", "jeep-leon-kilat", "jeep-colon", "jeep-metro-colon",
-      "jeep-colonnade", "jeep-uv", "jeep-gaisano-main", "jeep-parian",
-      "jeep-zulueta", "jeep-mj-cuenco", "jeep-nso", "jeep-gen-maxilom",
-      "jeep-a-soriano", "mybus-sm-city-cebu", "mybus-sm-hypermarket",
-      "jeep-cebu-doctors-u", "jeep-cicc", "mybus-parkmall",
-    ]),
-  },
-  {
-    id: "jeep-01k-inbound",
-    name: "Jeepney 01K · Parkmall → Urgello",
-    mode: "jeepney",
-    operator: "Cebu Jeepney 01K",
-    fare: { base_fare: 13, per_km: 1.8 },
-    duration_mins: 45,
-    frequency_mins: 8,
-    first_trip: "05:00",
-    last_trip: "22:00",
-    verified_date: "2026-06-16",
-    direction: "one_way",
-    stops: seq([
-      "mybus-parkmall", "mybus-chong-hua-hospital", "jeep-ayala-gatewalk",
-      "mybus-sm-hypermarket", "mybus-sm-city-cebu", "jeep-gmall",
-      "jeep-queen-city-memorial", "jeep-t-padilla", "jeep-v-gullas",
-      "jeep-manalili", "jeep-legaspi", "jeep-colonnade", "jeep-pelaez",
-      "jeep-sanciangko", "jeep-sogo-hotel", "jeep-gv-tower",
-      "jeep-elizabeth-mall", "jeep-urgello", "jeep-southwestern-u",
-      "jeep-sacred-heart",
-    ]),
-  },
-  {
-    id: "ejeep-itpark-minglanilla",
-    name: "e-Jeepney · IT Park → Minglanilla",
-    mode: "mjeepney",
-    operator: "Cebu e-Jeepney",
-    fare: { base_fare: 15, per_km: 1.5 },
-    duration_mins: 75,
-    frequency_mins: 10,
-    first_trip: "05:00",
-    last_trip: "22:00",
-    verified_date: "2026-06-16",
-    direction: "one_way",
-    stops: seq([
-      "jeep-it-park", "jeep-tesda-7", "jeep-archbishop-reyes",
-      "jeep-philhealth-escario", "jeep-vibo-place", "jeep-provincial-capitol",
-      "jeep-robinsons-fuente", "jeep-abellana", "csbt", "jeep-ccmc",
-      "jeep-dr-uy-medical", "jeep-cit-u", "jeep-mambaling-nhs",
-      "jeep-super-metro-mambaling", "jeep-pardo-church", "jeep-adventist-academy",
-      "jeep-tabunok-market", "jeep-robinsons-lawaan", "jeep-don-bosco-lawaan",
-      "jeep-starmall-talisay", "jeep-south-coast-center", "mybus-plaza-margarita",
-      "jeep-dickongs", "jeep-arbees-tubod", "mybus-chowking-calajoan",
-      "mybus-anjo-world", "jeep-minglanilla-plaza", "jeep-mary-help",
-    ]),
-  },
-  {
-    id: "ejeep-minglanilla-itpark",
-    name: "e-Jeepney · Minglanilla → IT Park",
-    mode: "mjeepney",
-    operator: "Cebu e-Jeepney",
-    fare: { base_fare: 15, per_km: 1.5 },
-    duration_mins: 75,
-    frequency_mins: 10,
-    first_trip: "05:00",
-    last_trip: "22:00",
-    verified_date: "2026-06-16",
-    direction: "one_way",
-    stops: seq([
-      "jeep-mary-help", "jeep-gaisano-minglanilla", "jeep-la-nueva",
-      "mybus-anjo-world", "mybus-aa-bbq-calajoan", "jeep-arbees-tubod",
-      "jeep-dickongs", "mybus-plaza-margarita", "jeep-south-coast-center",
-      "jeep-starmall-talisay", "jeep-don-bosco-lawaan", "jeep-robinsons-lawaan",
-      "jeep-tabunok-market", "jeep-adventist-academy", "jeep-pardo-church",
-      "jeep-super-metro-mambaling", "jeep-mambaling-nhs", "jeep-cit-u",
-      "jeep-dr-uy-medical", "jeep-ccmc", "csbt", "jeep-abellana",
-      "jeep-robinsons-fuente", "jeep-provincial-capitol", "jeep-vibo-place",
-      "jeep-philhealth-escario", "jeep-archbishop-reyes", "jeep-tesda-7",
-      "jeep-it-park",
-    ]),
-  },
 ];

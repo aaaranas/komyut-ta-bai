@@ -44,7 +44,7 @@ export default function InterestForm() {
 
   if (state === "sent") {
     return (
-      <div className="mt-6 rounded-xl border p-4" role="status">
+      <div className="mt-6 rounded-lg border p-4" role="status">
         <p className="text-lg font-bold">Salamat, bai!</p>
         <p className="mt-1">The researcher will email you. Signing up doesn&apos;t enroll you: you decide after reading the consent form.</p>
       </div>

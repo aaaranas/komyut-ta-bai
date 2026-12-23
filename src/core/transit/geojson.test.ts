@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BUNDLED_DATASET } from "@/core/transit/catalog";
+import { TEST_DATASET } from "@/core/transit/fixture";
 import { parseRoutes, parseStops, toGeoJson } from "@/core/transit/geojson";
 import { distanceToLineM } from "@/core/transit/geo";
 import { normalizeNetwork } from "@/core/transit/normalize";
@@ -15,14 +16,15 @@ const route = (id: string, stops: string[], extra = {}) => ({
 const base = { transfers: [], geometry: {} };
 
 describe("QGIS layers", () => {
-  it("round-trips the bundled dataset without changing the network", () => {
-    const layers = toGeoJson(BUNDLED_DATASET);
+  it("round-trips a dataset without changing the network", () => {
+    const dataset = { ...TEST_DATASET, geometry: { "test-ferry": [[123.9, 11.1], [123.85, 11.12], [123.8, 11.16]] as [number, number][] } };
+    const layers = toGeoJson(dataset);
     const stops = parseStops(layers.stops);
     const routes = parseRoutes(layers.routes);
     assert.deepEqual([...stops.issues, ...routes.issues], []);
-    assert.deepEqual(routes.geometry, BUNDLED_DATASET.geometry);
-    const before = normalizeNetwork(BUNDLED_DATASET.stops, BUNDLED_DATASET.routes, BUNDLED_DATASET.transfers);
-    const after = normalizeNetwork(stops.stops, routes.routes, BUNDLED_DATASET.transfers);
+    assert.deepEqual(routes.geometry, dataset.geometry);
+    const before = normalizeNetwork(dataset.stops, dataset.routes, dataset.transfers);
+    const after = normalizeNetwork(stops.stops, routes.routes, dataset.transfers);
     assert.deepEqual(JSON.parse(JSON.stringify(after.routes)), JSON.parse(JSON.stringify(before.routes)));
     assert.equal(after.transfers.length, before.transfers.length);
   });
@@ -52,6 +54,12 @@ describe("QGIS layers", () => {
 describe("dataset checks", () => {
   it("accepts the bundled dataset", () => {
     assert.deepEqual(validateDataset(BUNDLED_DATASET).errors, []);
+  });
+
+  it("accepts a dataset without routes, with one warning", () => {
+    const report = validateDataset({ ...base, stops: [stop("a", 10.3), stop("b", 10.32)], routes: [] });
+    assert.deepEqual(report.errors, []);
+    assert.deepEqual(report.warnings.map((w) => w.code), ["no_routes"]);
   });
 
   it("measures distance to a route line", () => {

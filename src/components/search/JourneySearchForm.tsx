@@ -3,12 +3,13 @@
 import { ArrowUpDown, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import NoRoutesYet from "@/components/common/NoRoutesYet";
 import ModeFilter from "@/components/search/ModeFilter";
 import StopCombobox from "@/components/search/StopCombobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
-import { majorHubs } from "@/core/transit/catalog";
+import { plannableModes } from "@/core/transit/catalog";
 import { toLocalDateTimeValue } from "@/core/transit/time";
 import type { Mode, Stop } from "@/core/transit/types";
 import { useRecentSearches } from "@/hooks/useRecentSearches";
@@ -23,6 +24,7 @@ export function planHref(fromId: string, toId: string, when?: string, modes?: re
 
 export default function JourneySearchForm() {
   const router = useRouter();
+  const hasRoutes = plannableModes().size > 0;
   const [origin, setOrigin] = useState<Stop | null>(null);
   const [destination, setDestination] = useState<Stop | null>(null);
   const [leaving, setLeaving] = useState<"now" | "later">("now");
@@ -44,7 +46,7 @@ export default function JourneySearchForm() {
 
   return (
     <form onSubmit={handleSearch}>
-      <div className="relative rounded-xl border border-input">
+      <div className="relative rounded-lg border border-input">
         {/* The line joining origin and destination, as on a route map. */}
         <span className="pointer-events-none absolute left-[19px] top-[26px] h-[calc(100%-52px)] w-0.5 bg-border" aria-hidden="true" />
         <div className="pl-3.5 pr-12">
@@ -106,11 +108,12 @@ export default function JourneySearchForm() {
         <ModeFilter value={modes} onChange={setModes} />
       </div>
 
-      <Button type="submit" size="lg" disabled={!origin || !destination} className="mt-4 w-full">
+      <Button type="submit" size="lg" disabled={!hasRoutes || !origin || !destination} className="mt-4 w-full">
         Find routes
       </Button>
+      {!hasRoutes && <NoRoutesYet className="mt-3 text-sm" />}
 
-      {searches.length > 0 ? (
+      {searches.length > 0 && (
         <div className="mt-8">
           <div className="flex items-baseline justify-between">
             <h2 className="text-sm font-semibold">Recent</h2>
@@ -134,22 +137,6 @@ export default function JourneySearchForm() {
               </li>
             ))}
           </ul>
-        </div>
-      ) : (
-        <div className="mt-8">
-          <h2 className="text-sm font-semibold">Start from a terminal or port</h2>
-          <div className="scrollbar-thin -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-            {majorHubs().slice(0, 8).map((hub) => (
-              <button
-                key={hub.id}
-                type="button"
-                onClick={() => setOrigin(hub)}
-                className="min-h-11 shrink-0 rounded-lg border border-input px-3 text-sm hover:bg-accent"
-              >
-                {hub.name.replace(/\s*\((CSBT|CNBT)\)/, "")}
-              </button>
-            ))}
-          </div>
         </div>
       )}
     </form>

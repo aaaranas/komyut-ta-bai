@@ -17,7 +17,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="group" aria-label={label} className={cn("inline-flex rounded-lg bg-muted p-0.5", className)}>
+    <div role="group" aria-label={label} className={cn("inline-flex divide-x divide-input overflow-hidden rounded-lg border border-input", className)}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -25,10 +25,10 @@ export function Segmented<T extends string>({
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "min-h-11 flex-1 whitespace-nowrap rounded-md px-3.5 text-sm font-medium transition-colors",
+            "min-h-11 flex-1 whitespace-nowrap px-3.5 focus-visible:-outline-offset-2 text-sm font-medium transition-colors",
             value === option.value
-              ? "bg-background text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]"
-              : "text-muted-foreground hover:text-foreground"
+              ? "bg-foreground text-background"
+              : "hover:bg-accent"
           )}
         >
           {option.label}

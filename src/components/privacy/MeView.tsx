@@ -111,7 +111,7 @@ function Account({
   if (!identity) return <p className="mt-6 text-muted-foreground">Your account can&apos;t be loaded without a connection.</p>;
   if (!canContribute) {
     return (
-      <div className="mt-6 rounded-xl border p-4">
+      <div className="mt-6">
         <p className="text-base font-semibold">You&apos;re not signed in</p>
         <p className="mb-3 mt-1 text-sm text-muted-foreground">
           Planning trips needs no account. Sign in only to report or confirm. Others see a random nickname, never your name.
@@ -125,7 +125,7 @@ function Account({
   return (
     <div className="mt-6">
       <p className="text-sm text-muted-foreground">Your nickname</p>
-      <p className="text-xl font-extrabold">{summary?.nickname ?? identity.nickname ?? "Given with your first report"}</p>
+      <p className="text-xl font-bold">{summary?.nickname ?? identity.nickname ?? "Given with your first report"}</p>
       {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
       {summary && (
         <p className="mt-1 text-sm text-muted-foreground">

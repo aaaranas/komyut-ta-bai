@@ -4,13 +4,14 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { UnverifiedTag } from "@/components/common/badges";
+import NoRoutesYet from "@/components/common/NoRoutesYet";
 import RoutePlate from "@/components/common/RoutePlate";
+import { FilterTabs } from "@/components/ui/filter-tabs";
 import { allRoutes, scopeOf } from "@/core/transit/catalog";
 import { describeFare } from "@/core/transit/fare";
 import { headwaySummary } from "@/core/transit/service";
 import type { Mode, Route } from "@/core/transit/types";
 import { MODE_CONFIG, MODE_ORDER, routeCode, routeSubtitle, routeTitle } from "@/lib/presentation";
-import { cn } from "@/lib/utils";
 
 type ModeFilter = Mode | "all";
 
@@ -60,12 +61,24 @@ export default function RouteBrowser() {
     [filter, needle]
   );
   const routes = allRoutes();
-  const unverified = visible.filter((route) => route.provenance.status === "unverified").length;
+  const unverified = routes.filter((route) => route.provenance.status === "unverified").length;
+  const modes = MODE_ORDER.filter((mode) => routes.some((route) => route.mode === mode));
+
+  if (routes.length === 0) {
+    return (
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-8">
+        <h1 className="text-2xl font-bold">Routes</h1>
+        <NoRoutesYet className="mt-3 max-w-prose" />
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-8">
-      <h1 className="text-[2rem] font-extrabold leading-tight tracking-[-0.025em]">Routes</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{routes.length} routes in the curated dataset, {routes.filter((r) => scopeOf(r) !== "out").length} of them used for Metro Cebu trip plans.</p>
+      <h1 className="text-2xl font-bold">Routes</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {routes.length} route{routes.length === 1 ? "" : "s"}{unverified > 0 && `, ${unverified} not yet field-checked`}.
+      </p>
 
       <div className="mt-6 flex items-center gap-2 rounded-lg border border-input px-3 focus-within:border-ring">
         <Search className="size-4 text-muted-foreground" />
@@ -79,46 +92,18 @@ export default function RouteBrowser() {
         />
       </div>
 
-      <div role="group" aria-label="Filter by mode" className="scrollbar-thin -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4">
-        {(["all", ...MODE_ORDER] as const).map((mode) => {
-          const active = filter === mode;
-          return (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setFilter(mode)}
-              className={cn(
-                "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
-                active ? "border-foreground bg-foreground text-background" : "border-input hover:bg-accent"
-              )}
-            >
-              {mode !== "all" && (
-                <span className="size-2 rounded-full" style={{ backgroundColor: MODE_CONFIG[mode].hex }} aria-hidden="true" />
-              )}
-              {mode === "all" ? "All" : MODE_CONFIG[mode].label}
-            </button>
-          );
-        })}
-      </div>
-
-      {unverified > 0 && (
-        <p className="mt-4 max-w-prose text-xs text-muted-foreground">
-          {unverified} of these were imported from{" "}
-          <a
-            href="https://cebujeepneys.weebly.com/jeepney-routes.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-4"
-          >
-            cebujeepneys.weebly.com
-          </a>{" "}
-          and are marked unverified: stops are geocoded approximations and fares and times are estimates.
-        </p>
+      {modes.length > 1 && (
+        <FilterTabs
+          label="Filter by mode"
+          value={filter}
+          onChange={setFilter}
+          options={[{ value: "all", label: "All" }, ...modes.map((mode) => ({ value: mode, label: MODE_CONFIG[mode].label }))]}
+          className="mt-2"
+        />
       )}
 
       {visible.length === 0 ? (
-        <p className="mt-8 text-sm text-muted-foreground">{filter === "cbrt" ? "Cebu BRT runs between Il Corso and Cebu IT Park, but its stops and route are not in our data yet." : "No routes match. Try a different code or place."}</p>
+        <p className="mt-8 text-sm text-muted-foreground">No routes match. Try a different code or place.</p>
       ) : (
         <ul className="mt-4 divide-y border-y">
           {visible.map((route) => (

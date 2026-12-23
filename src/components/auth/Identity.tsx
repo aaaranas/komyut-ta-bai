@@ -89,7 +89,7 @@ export function ContributionGate({ children, compact = false }: { children: Reac
 
   if (step === null) return <>{children}</>;
   return (
-    <div className={cn("rounded-xl border p-4", compact ? "mt-3" : "mt-6")}>
+    <div className={cn("rounded-lg border p-4", compact ? "mt-3" : "mt-6")}>
       <p className="text-base font-semibold">{step.title}</p>
       <p className="mb-3 mt-1 max-w-prose text-sm text-muted-foreground">{step.text}</p>
       {step.action}

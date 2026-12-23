@@ -136,7 +136,7 @@ export default function JourneyMap({
   return (
     <div
       ref={containerRef}
-      className={cn("w-full overflow-hidden rounded-xl border", className)}
+      className={cn("w-full overflow-hidden rounded-lg border", className)}
       role="img"
       aria-label="Map of your journey"
     />

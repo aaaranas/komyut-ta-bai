@@ -136,7 +136,7 @@ export default function StopCombobox({ label, placeholder, value, onChange, vari
         <ul
           id={`${id}-list`}
           role="listbox"
-          className="absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto rounded-lg border bg-popover py-1 shadow-[0_8px_24px_rgb(0_0_0/0.08)]"
+          className="absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto rounded-lg border border-input bg-popover py-1"
         >
           {isNearbyMode && <li className="px-3 py-1.5 text-xs text-muted-foreground">Nearest to you</li>}
           {suggestions.map((stop) => (

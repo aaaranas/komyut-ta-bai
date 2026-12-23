@@ -1,7 +1,10 @@
 import Link from "next/link";
+import NoRoutesYet from "@/components/common/NoRoutesYet";
 import { Button } from "@/components/ui/button";
+import { plannableModes } from "@/core/transit/catalog";
 
 export default function NoRouteFound({ limited = false, onReset }: { limited?: boolean; onReset?: () => void }) {
+  if (plannableModes().size === 0) return <NoRoutesYet className="mt-8 max-w-prose" />;
   return (
     <div className="mt-10">
       <p className="text-lg font-semibold">No route found</p>

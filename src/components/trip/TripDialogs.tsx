@@ -101,9 +101,9 @@ function RerouteSheet({ trip, onKeep }: { trip: AffectedTrip; onKeep: () => void
           : `Your planned route would take about ${formatDuration(trip.mins_now)} from the start.`}
       </p>
       {alternative ? (
-        <div className="mt-3 rounded-xl border-2 border-foreground p-4">
+        <div className="mt-3 border-y py-3">
           <p className="text-sm font-semibold">Other route from {alternative.legs[0].from.name}</p>
-          <p className="mt-1 text-2xl font-extrabold tabular-nums">{formatDuration(alternative.total_mins)}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{formatDuration(alternative.total_mins)}</p>
           <ul className="mt-1 text-sm">
             {alternative.legs.map((leg, index) =>
               leg.kind === "ride" ? (

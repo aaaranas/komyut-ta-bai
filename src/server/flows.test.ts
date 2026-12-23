@@ -3,7 +3,8 @@ import { rm } from "node:fs/promises";
 import { after, before, describe, it } from "node:test";
 import { TEST_DATA_DIR } from "@/server/test-env"; // first: the store reads its settings on import
 import { CONSENT_VERSION } from "@/core/sensing/consent";
-import { activeDataset, datasetVersion, getRoute } from "@/core/transit/catalog";
+import { BUNDLED_DATASET, activeDataset, datasetVersion, getRoute, installDataset } from "@/core/transit/catalog";
+import { TEST_DATASET, TEST_ROUTES } from "@/core/transit/fixture";
 import { toGeoJson } from "@/core/transit/geojson";
 import * as dataset from "@/server/dataset";
 import { HttpError } from "@/server/http";
@@ -14,6 +15,11 @@ import * as reports from "@/server/reports";
 import * as sensing from "@/server/sensing";
 import { emptyDatabase, store } from "@/server/store";
 import * as traces from "@/server/traces";
+
+// The app ships without routes, so these flows run on invented ones.
+BUNDLED_DATASET.routes.push(...TEST_ROUTES);
+installDataset(TEST_DATASET);
+installDataset(BUNDLED_DATASET);
 
 const consent = (...on: string[]) => ({
   version: CONSENT_VERSION,
@@ -91,7 +97,7 @@ describe("review", () => {
 });
 
 describe("rides", () => {
-  const route = getRoute("mybus-r1-southbound")!;
+  const route = getRoute("test-direct")!;
   it("shares a stop, not coordinates, and removes it on stop", async () => {
     await assert.rejects(traces.shareRide({ route_id: route.id, stop_id: route.stop_ids[0], consent: consent() }, "p-4"), refused(403));
     await traces.shareRide({ route_id: route.id, stop_id: route.stop_ids[0], consent: consent("ride_sharing") }, "p-4");
@@ -149,7 +155,7 @@ describe("dataset snapshots", () => {
 
   it("stores, activates, freezes, and plans with a snapshot", async () => {
     const { routes } = toGeoJson(activeDataset());
-    const feature = structuredClone(routes.features.find((f) => f.properties.route_id === "mybus-r1-southbound")!);
+    const feature = structuredClone(routes.features.find((f) => f.properties.route_id === "test-direct")!);
     feature.properties.name = "Renamed";
     const result = await dataset.uploadDataset({ routes: file("r", { ...routes, features: [feature] }), mode: "merge" }, "tester");
     assert.ok(result.stored);
@@ -157,7 +163,7 @@ describe("dataset snapshots", () => {
     const { id } = result.snapshot;
     await dataset.changeDataset({ id, action: "activate" }, "tester");
     assert.equal(datasetVersion(), id);
-    assert.equal(getRoute("mybus-r1-southbound")?.name, "Renamed");
+    assert.equal(getRoute("test-direct")?.name, "Renamed");
     await dataset.changeDataset({ id, action: "freeze" }, "tester");
     await assert.rejects(dataset.changeDataset({ id: "bundled", action: "activate" }, "tester"), refused(409));
     await dataset.changeDataset({ id, action: "unfreeze" }, "tester");
@@ -181,6 +187,24 @@ describe("replay scenarios", () => {
     assert.deepEqual([full?.status, full?.blocking], ["published", false]);
     const naga = at("naga", "road_disruption");
     assert.deepEqual([naga?.status, naga?.contested], ["pending", true]);
+  });
+});
+
+describe("a dataset without routes", () => {
+  it("skips the scenarios that need one and says why", async () => {
+    const routes = BUNDLED_DATASET.routes.splice(0);
+    installDataset(TEST_DATASET);
+    installDataset(BUNDLED_DATASET);
+    try {
+      assert.equal((await lab.loadAllScenarios("tester")).loaded_scenarios, 2);
+      await assert.rejects(lab.loadScenario("parkmall-full", "tester"), refused(409));
+      const events = (await sensing.currentSnapshot()).events;
+      assert.deepEqual([...new Set(events.map((e) => [e.category, e.route_id].join()))], ["flooding,"]);
+    } finally {
+      BUNDLED_DATASET.routes.push(...routes);
+      installDataset(TEST_DATASET);
+      installDataset(BUNDLED_DATASET);
+    }
   });
 });
 
