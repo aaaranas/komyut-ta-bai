@@ -75,6 +75,7 @@ Every variable is optional locally — with none set, the app runs in **dev mode
 | `KOMYUT_DELETE_DATA_AFTER` | Date from which contributor data and accounts are erased. |
 | `KOMYUT_INTEREST` | `on` opens the sign-up page at `/interest`. |
 | `KOMYUT_DEMO` | `on` allows replay scenarios in production. |
+| `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | Adds the Google "Traffic" view to the map ([setup](docs/OPERATIONS.md#google-traffic-optional)). Display only; it never changes a route. Read at build time. |
 | `KOMYUT_WEATHER` | `on` adds the Open-Meteo forecast (outside the study's scope, so off by default). It never closes a road. |
 | `KOMYUT_ENABLE_PHILSENSORS`, `PHILSENSORS_API_KEY` | PhilSensors adapter stub (always "not connected" for now). |
 

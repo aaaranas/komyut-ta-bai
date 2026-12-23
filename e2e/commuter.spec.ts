@@ -56,6 +56,39 @@ test("says routes are still being added when there are none", async ({ page }) =
   }
 });
 
+test("shows Google traffic only when asked, and says when it fails", async ({ page }) => {
+  test.skip(!process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY, "Built without a Google key");
+  const asked: string[] = [];
+  let working = false;
+  const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.route("https://tile.googleapis.com/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    asked.push(pathname);
+    if (!working) return route.fulfill({ status: 403, json: {} });
+    if (pathname.endsWith("createSession")) return route.fulfill({ json: { session: "s", expiry: String(Math.floor(Date.now() / 1000) + 86_400) } });
+    if (pathname.endsWith("viewport")) return route.fulfill({ json: { copyright: "Map data ©2026 Google" } });
+    return route.fulfill({ contentType: "image/png", body: pixel });
+  });
+  await page.goto("/map");
+  await welcome(page, false);
+  const button = page.getByRole("button", { name: "Traffic", exact: true });
+  await expect(button).toBeVisible();
+  expect(asked).toEqual([]);
+
+  await button.click();
+  await expect(page.getByText("Google traffic can't be loaded right now.")).toBeVisible();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+
+  working = true;
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Map data ©2026 Google")).toBeVisible();
+  await expect(page.getByText("Road traffic from Google")).toBeVisible();
+  await expect.poll(() => asked.some((path) => path.startsWith("/v1/2dtiles/"))).toBe(true);
+  await page.getByRole("button", { name: "Streets" }).click();
+  await expect(page.getByText("Road traffic from Google")).toBeHidden();
+});
+
 test.describe("with routes", () => {
   test.beforeAll(({ request }) => useTestRoutes(request));
 

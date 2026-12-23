@@ -19,6 +19,7 @@ const LiveMapCanvas = dynamic(() => import("@/components/map/LiveMapCanvas"), {
 export default function LiveMap() {
   const { snapshot, status } = useConditions();
   const [hidden, setHidden] = useState<Mode[]>([]);
+  const [traffic, setTraffic] = useState(false);
 
   const lines = useMemo<MapLine[]>(
     () =>
@@ -85,9 +86,14 @@ export default function LiveMap() {
     <div className="flex flex-1 flex-col">
       <div className="relative min-h-80 flex-1 overflow-hidden rounded-lg border">
         <div className="absolute inset-0">
-          <LiveMapCanvas lines={lines} stops={stops} markers={markers} hidden={hidden} />
+          <LiveMapCanvas lines={lines} stops={stops} markers={markers} hidden={hidden} onTraffic={setTraffic} />
         </div>
       </div>
+      {traffic && (
+        <p className="mt-2 text-sm">
+          Road traffic from Google: green is moving, orange is slow, red is heavy. It doesn&apos;t change trip plans.
+        </p>
+      )}
       {modes.length > 0 && (
         <fieldset className="mt-2 flex flex-wrap gap-x-5">
           <legend className="sr-only">Show vehicles</legend>

@@ -7,7 +7,17 @@ import { useEffect, useRef, useState } from "react";
 import BasemapSwitcher from "@/components/map/BasemapSwitcher";
 import type { Mode } from "@/core/transit/types";
 import { useMapTheme } from "@/hooks/useMapTheme";
-import { DEFAULT_BASEMAP_ID, MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM, basemapStyle } from "@/lib/basemaps";
+import { BASEMAPS, DEFAULT_BASEMAP_ID, MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM, basemapStyle } from "@/lib/basemaps";
+import {
+  TRAFFIC_BASEMAP,
+  TRAFFIC_REFRESH_MS,
+  trafficAvailable,
+  trafficCopyright,
+  trafficSession,
+  trafficStyle,
+  trafficTiles,
+  type TrafficSession,
+} from "@/lib/google-traffic";
 import { dotMarker, plateMarker } from "@/lib/map-markers";
 
 export interface MapLine {
@@ -54,35 +64,67 @@ function popup(marker: LiveMarker, open: (href: string) => void): HTMLElement {
   return root;
 }
 
+const OPTIONS = trafficAvailable ? [...BASEMAPS, TRAFFIC_BASEMAP] : BASEMAPS;
+
 export default function LiveMapCanvas({
   lines,
   stops,
   markers,
   hidden,
+  onTraffic,
 }: {
   lines: MapLine[];
   stops: { lng: number; lat: number; name: string }[];
   markers: LiveMarker[];
   hidden: Mode[];
+  /** Told when the traffic view opens or closes. */
+  onTraffic: (on: boolean) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const [basemapId, setBasemapId] = useState(DEFAULT_BASEMAP_ID);
+  const [traffic, setTraffic] = useState<TrafficSession | null>(null);
+  const [copyright, setCopyright] = useState("");
+  const [trafficFailed, setTrafficFailed] = useState(false);
+  /** Where the map was, so switching the basemap doesn't move it. */
+  const camera = useRef<{ center: maplibregl.LngLatLike; zoom: number }>({ center: MAP_DEFAULT_CENTER, zoom: MAP_DEFAULT_ZOOM });
+  const wanted = useRef(DEFAULT_BASEMAP_ID);
   const theme = useMapTheme();
   const router = useRouter();
+
+  // Google is contacted only once the rider opens the traffic view.
+  const chooseBasemap = async (id: string) => {
+    wanted.current = id;
+    setTrafficFailed(false);
+    let session: TrafficSession | null = null;
+    if (id === TRAFFIC_BASEMAP.id) {
+      session = await trafficSession().catch(() => null);
+      if (wanted.current !== id) return;
+      if (!session) {
+        wanted.current = basemapId;
+        setTrafficFailed(true);
+        return;
+      }
+    }
+    setTraffic(session);
+    setBasemapId(id);
+    onTraffic(session !== null);
+  };
 
   useEffect(() => {
     if (!container.current) return;
     const next = new maplibregl.Map({
       container: container.current,
-      style: basemapStyle(basemapId, theme),
-      center: MAP_DEFAULT_CENTER,
-      zoom: MAP_DEFAULT_ZOOM,
+      style: traffic ? trafficStyle(traffic) : basemapStyle(basemapId, theme),
+      ...camera.current,
       attributionControl: { compact: true },
     });
     next.addControl(new maplibregl.NavigationControl({ showCompass: false }));
     // Centers on the rider only when they tap it; the position stays on the phone.
     next.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }));
+    next.on("moveend", () => {
+      camera.current = { center: next.getCenter(), zoom: next.getZoom() };
+    });
     next.on("load", () => {
       next.addSource("routes", {
         type: "geojson",
@@ -105,7 +147,8 @@ export default function LiveMapCanvas({
           paint: {
             "line-color": ["get", "color"],
             "line-width": traced ? 3.5 : 2,
-            "line-opacity": traced ? 0.9 : 0.55,
+            // Lighter over traffic, so the road colors stay readable.
+            "line-opacity": traffic ? 0.4 : traced ? 0.9 : 0.55,
             ...(traced ? {} : { "line-dasharray": [2, 2] }),
           },
         });
@@ -138,7 +181,35 @@ export default function LiveMapCanvas({
       setMap(null);
       next.remove();
     };
-  }, [lines, stops, basemapId, theme]);
+  }, [lines, stops, basemapId, traffic, theme]);
+
+  useEffect(() => {
+    if (!map || !traffic) return;
+    let latest = 0;
+    const credit = async () => {
+      const request = ++latest;
+      const bounds = map.getBounds();
+      const text = await trafficCopyright(traffic, {
+        zoom: map.getZoom(),
+        north: bounds.getNorth(),
+        south: bounds.getSouth(),
+        east: bounds.getEast(),
+        west: bounds.getWest(),
+      }).catch(() => "");
+      if (request === latest && text) setCopyright(text);
+    };
+    void credit();
+    map.on("moveend", credit);
+    const refresh = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      map.getSource<maplibregl.RasterTileSource>("basemap")?.setTiles(trafficTiles(traffic));
+    }, TRAFFIC_REFRESH_MS);
+    return () => {
+      latest = -1;
+      map.off("moveend", credit);
+      clearInterval(refresh);
+    };
+  }, [map, traffic]);
 
   useEffect(() => {
     if (!map) return;
@@ -177,7 +248,18 @@ export default function LiveMapCanvas({
   return (
     <div className="relative h-full w-full">
       <div ref={container} className="h-full w-full" role="region" aria-label="Live map of Metro Cebu transit" />
-      <BasemapSwitcher value={basemapId} onChange={setBasemapId} />
+      <BasemapSwitcher options={OPTIONS} value={basemapId} onChange={(id) => void chooseBasemap(id)} />
+      {trafficFailed && (
+        <p role="alert" className="absolute left-2 top-14 z-10 max-w-[70%] rounded-lg border bg-background px-3 py-2 text-sm">
+          Google traffic can&apos;t be loaded right now.
+        </p>
+      )}
+      {traffic && (
+        <p className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[80%] rounded-md bg-white px-1.5 py-0.5 text-[0.6875rem] text-[#1f1f1f]">
+          <span translate="no" className="text-xs">Google Maps</span>
+          {copyright && ` ${copyright}`}
+        </p>
+      )}
     </div>
   );
 }

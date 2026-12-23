@@ -126,5 +126,6 @@ Only a sensor reading at or above its threshold becomes flooding evidence, at th
 - **Persistence.** The Postgres store loads the whole working set per request and serializes writes with an advisory lock. That fits a pilot of thousands of reports, not a city-wide service.
 - **Spatial matching.** Events match at the stop level. Traced lines are drawn but not used for matching, so a closure affects edges at that stop, not parallel routes through nearby stops.
 - **Distances.** Hop distances and fares use great-circle distance between consecutive stops. Flat fares on provincial routes stay as authored even when only their Metro Cebu part is ridden.
+- **Google traffic** is an optional picture on the live map (`src/lib/google-traffic.ts`). It is not evidence, is not stored, and never reaches the planner.
 - **Hazard feeds.** No government live feed is connected. Access terms, Cebu coverage, and timestamp meaning must be confirmed first. Open-Meteo is a model forecast and is never treated as an observation.
 - **Location and notifications** work only while the app is open. There is no background tracking and no push service.

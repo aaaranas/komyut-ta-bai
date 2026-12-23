@@ -20,6 +20,8 @@ const serwist = new Serwist({
   runtimeCaching: [
     // Conditions must never be stale, and personal data must not stay on the phone.
     { matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/"), handler: new NetworkOnly() },
+    // Google allows showing its tiles, not storing them.
+    { matcher: ({ url }) => url.hostname === "tile.googleapis.com", handler: new NetworkOnly() },
     ...defaultCache,
   ],
 });

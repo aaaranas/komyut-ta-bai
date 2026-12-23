@@ -2,8 +2,11 @@ import withSerwist from "@serwist/next";
 import type { NextConfig } from "next";
 
 const dev = process.env.NODE_ENV !== "production";
-/** Hosts the basemaps load from; see src/lib/basemaps.ts. */
-const TILE_HOSTS = "https://tile.openstreetmap.org https://tiles.openfreemap.org https://server.arcgisonline.com";
+/** Hosts the maps load from; see src/lib/basemaps.ts and src/lib/google-traffic.ts. */
+const TILE_HOSTS = [
+  "https://tile.openstreetmap.org https://tiles.openfreemap.org https://server.arcgisonline.com",
+  ...(process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ? ["https://tile.googleapis.com"] : []),
+].join(" ");
 
 /**
  * Pages are static, so scripts can't carry per-request nonces; Next.js and the

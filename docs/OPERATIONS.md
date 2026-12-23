@@ -13,6 +13,18 @@
 
 `/interest` stays closed until `KOMYUT_INTEREST=on`. Open it only after ethics clearance.
 
+## Google traffic (optional)
+
+The live map can show Google's current road traffic. Without a key the option is hidden.
+
+1. In [Google Cloud Console](https://console.cloud.google.com), open the project and turn on billing. Google requires it.
+2. APIs & Services → Library → **Map Tiles API** → Enable.
+3. APIs & Services → Credentials → Create credentials → **API key**. Under *Application restrictions* choose **Websites** and add `https://<your-domain>/*`. Under *API restrictions* choose **Map Tiles API** only. The key is visible to anyone who opens the map, so these limits are what protect it.
+4. Check the current price and free allowance, set a daily quota for the Map Tiles API, and add a budget alert. A quota stops requests; an alert only sends an email.
+5. Set `NEXT_PUBLIC_GOOGLE_MAPS_KEY` in the hosting environment and redeploy.
+
+The tiles are pictures. Google's terms don't allow storing them or extracting data from them, so traffic never reaches the planner, the reports, or the evaluation.
+
 ## Labeled-report test
 
 1. Testers sign in once. In `/lab` → Accounts, add each as *scripted reliable* or *scripted unreliable*. From then on their reports are test reports: never public, and scored apart.

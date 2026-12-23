@@ -4,10 +4,18 @@ import { BASEMAPS } from "@/lib/basemaps";
 import { cn } from "@/lib/utils";
 
 /** Overlay control to switch the basemap. */
-export default function BasemapSwitcher({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+export default function BasemapSwitcher({
+  value,
+  onChange,
+  options = BASEMAPS,
+}: {
+  value: string;
+  onChange: (id: string) => void;
+  options?: { id: string; label: string }[];
+}) {
   return (
     <div role="group" aria-label="Basemap" className="absolute left-2 top-2 z-10 flex rounded-lg border bg-background p-0.5">
-      {BASEMAPS.map((basemap) => (
+      {options.map((basemap) => (
         <button
           key={basemap.id}
           type="button"

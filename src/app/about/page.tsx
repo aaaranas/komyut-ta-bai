@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CATEGORY_POLICY, DEFAULT_PARAMS } from "@/core/sensing/policy";
+import { trafficAvailable } from "@/lib/google-traffic";
 import { formatDuration } from "@/core/transit/time";
 
 export const metadata: Metadata = {
@@ -93,6 +94,12 @@ export default function AboutPage() {
           </Link>
           .
         </p>
+        {trafficAvailable && (
+          <p>
+            Road traffic on the map comes from Google and is separate from commuter reports. It loads only when you open the
+            Traffic view, and Google then sees which area you are looking at.
+          </p>
+        )}
       </Section>
     </main>
   );

@@ -45,6 +45,9 @@ jobs:
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Not a real key: it turns the traffic view on, and the tests answer for Google.
+      NEXT_PUBLIC_GOOGLE_MAPS_KEY: e2e-key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
