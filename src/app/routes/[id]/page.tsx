@@ -9,21 +9,23 @@ import RouteFacts from "@/components/routes/RouteFacts";
 import RouteLiveStatus from "@/components/routes/RouteLiveStatus";
 import RouteSchedule from "@/components/routes/RouteSchedule";
 import StopSequenceList from "@/components/routes/StopSequenceList";
-import { getRoute, getRouteGeometry, orderedStopsOf, routes } from "@/core/transit/catalog";
+import { getRoute, getRouteGeometry, orderedStopsOf } from "@/core/transit/catalog";
 import { MODE_CONFIG, routeSubtitle, routeTitle } from "@/lib/presentation";
+import { ensureDataset } from "@/server/dataset";
 
-export function generateStaticParams() {
-  return routes.map((route) => ({ id: route.id }));
-}
+// The researcher can activate a new dataset at any time.
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps<"/routes/[id]">): Promise<Metadata> {
   const { id } = await params;
+  await ensureDataset();
   const route = getRoute(id);
   return { title: `${route?.name ?? "Route"} — Komyut ta Bai` };
 }
 
 export default async function RouteDetailPage({ params }: PageProps<"/routes/[id]">) {
   const { id } = await params;
+  await ensureDataset();
   const route = getRoute(id);
   if (!route) notFound();
 
@@ -79,7 +81,9 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
           </h2>
           <StopSequenceList stops={orderedStops} color={mode.hex} />
           <p className="mt-4 text-xs text-muted-foreground">
-            {unverified ? `Imported ${route.provenance.date}; not yet field-checked.` : `Last verified ${route.provenance.date}.`}
+            {unverified ? `Imported ${route.provenance.date}; not yet field-checked.` : `Last verified ${route.provenance.date}.`}{" "}
+            {route.provenance.tier ? `Source tier ${route.provenance.tier}` : "Source tier not recorded"}
+            {route.provenance.source ? `: ${route.provenance.source}.` : "."}
           </p>
         </section>
       </div>

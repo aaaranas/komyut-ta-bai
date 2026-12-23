@@ -21,3 +21,12 @@ export function dotMarker(color: string, size: number, filled = true): HTMLEleme
   element.style.border = `${filled ? 2 : 3}px solid ${filled ? "var(--background)" : color}`;
   return element;
 }
+
+/** A vehicle someone is sharing: its route code on its line color. */
+export function plateMarker(label: string, color: string): HTMLElement {
+  const element = document.createElement("div");
+  element.className = "rounded-[5px] px-1.5 py-0.5 text-xs font-extrabold text-white shadow-[0_0_0_2px_var(--background)]";
+  element.style.backgroundColor = color;
+  element.textContent = label;
+  return element;
+}

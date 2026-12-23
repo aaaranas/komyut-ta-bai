@@ -22,9 +22,9 @@ export default function OfflineIndicator() {
   if (online) return null;
 
   return (
-    <div className="flex items-center justify-center gap-1.5 bg-foreground px-4 py-2 text-center text-xs font-medium text-background">
-      <WifiOff className="size-3.5" />
-      You&apos;re offline — plans use the baseline dataset; live conditions and reports need data.
+    <div role="alert" className="flex items-center justify-center gap-2 bg-foreground px-4 py-3 text-center text-sm font-medium text-background">
+      <WifiOff className="size-4 shrink-0" />
+      No connection. Komyut ta Bai needs mobile data or Wi-Fi for alerts, reports, and up-to-date trips.
     </div>
   );
 }

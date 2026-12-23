@@ -9,8 +9,8 @@ import {
   Footprints,
   Hourglass,
   ShieldCheck,
-  ShieldQuestion,
   Ship,
+  TrainFront,
   TramFront,
   Undo2,
   Users,
@@ -43,13 +43,14 @@ export const MODE_CONFIG: Record<Mode | "walk", ModeConfig> = {
   jeepney: { label: "Jeepney", short: "PUJ", Icon: Jeepney, hex: "#E9A40F", ink: "#1B1406" },
   mjeepney: { label: "Modern jeepney", short: "e-PUJ", Icon: TramFront, hex: "#E2581C", ink: "#FFFFFF" },
   mybus: { label: "MyBus", short: "MyBus", Icon: BusFront, hex: "#D42A3C", ink: "#FFFFFF" },
+  cbrt: { label: "Cebu BRT", short: "CBRT", Icon: TrainFront, hex: "#1E7F4F", ink: "#FFFFFF" },
   bus: { label: "Provincial bus", short: "Bus", Icon: Bus, hex: "#1F5FBF", ink: "#FFFFFF" },
   vhire: { label: "V-hire", short: "V-hire", Icon: CarFront, hex: "#6B3FBF", ink: "#FFFFFF" },
   ferry: { label: "Ferry", short: "Ferry", Icon: Ship, hex: "#0D8A8A", ink: "#FFFFFF" },
   walk: { label: "Walk", short: "Walk", Icon: Footprints, hex: "#9AA0A6", ink: "#16181D" },
 };
 
-export const MODE_ORDER: Mode[] = ["jeepney", "mjeepney", "mybus", "bus", "vhire", "ferry"];
+export const MODE_ORDER: Mode[] = ["jeepney", "mjeepney", "mybus", "cbrt", "bus", "vhire", "ferry"];
 
 export { routeCode, routeTitle } from "@/core/transit/naming";
 
@@ -91,20 +92,14 @@ export interface StatusConfig {
 /** Event verification states, worded for commuters. */
 export const STATUS_CONFIG: Record<EventStatus | "withdrawn", StatusConfig> = {
   pending: {
-    label: "Awaiting confirmation",
-    description: "Hidden from others until more evidence agrees.",
+    label: "Pending",
+    description: "Not enough evidence yet, so it doesn't change routes.",
     Icon: Hourglass,
     tone: "text-muted-foreground",
   },
-  uncertain: {
-    label: "Unconfirmed",
-    description: "Shown as a notice; routes are only lightly adjusted.",
-    Icon: ShieldQuestion,
-    tone: "text-warn",
-  },
-  corroborated: {
-    label: "Confirmed",
-    description: "Independent evidence agrees; routes are adjusted.",
+  published: {
+    label: "Verified",
+    description: "Enough independent evidence agrees, so routes are adjusted.",
     Icon: ShieldCheck,
     tone: "text-live",
   },

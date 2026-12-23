@@ -1,17 +1,25 @@
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
-export default function NoRouteFound({ limited = false }: { limited?: boolean }) {
+export default function NoRouteFound({ limited = false, onReset }: { limited?: boolean; onReset?: () => void }) {
   return (
     <div className="mt-10">
-      <p className="text-base font-semibold">No route found</p>
-      <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+      <p className="text-lg font-semibold">No route found</p>
+      <p className="mt-1 max-w-prose text-muted-foreground">
         {limited
-          ? "No trip fits that transfer limit. Allow more transfers to see other options."
-          : "These stops aren't connected in our route data yet. Try a nearby terminal or town center; coverage spans the south and north corridors, Metro Cebu, Bantayan, and Camotes."}
+          ? "No trip fits the vehicles and transfers you chose."
+          : "These stops aren't connected in our route data at this time of day. Try a nearby terminal, or leave at another time."}
       </p>
-      <Link href="/routes" className="mt-3 inline-block text-sm font-medium underline underline-offset-4">
-        See covered routes
-      </Link>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {onReset && (
+          <Button size="lg" onClick={onReset}>
+            Allow all vehicles and transfers
+          </Button>
+        )}
+        <Button asChild size="lg" variant="outline">
+          <Link href="/routes">See covered routes</Link>
+        </Button>
+      </div>
     </div>
   );
 }

@@ -4,9 +4,8 @@ import type maplibregl from "maplibre-gl";
 export type MapTheme = "light" | "dark";
 
 /**
- * Selectable basemaps, all keyless. The default is OpenFreeMap's muted
- * vector style matching the app theme (Positron or Dark), so transit lines
- * and alerts stay the loudest things on the map.
+ * Selectable basemaps, all keyless. The default is OpenStreetMap's raster
+ * tiles; OpenFreeMap's muted vector style follows the app theme.
  */
 export interface Basemap {
   id: string;
@@ -25,7 +24,7 @@ function raster(tiles: string[], attribution: string, maxzoom: number): maplibre
 export const BASEMAPS: Basemap[] = [
   {
     id: "minimal",
-    label: "Map",
+    label: "Simple",
     style: (theme) => `https://tiles.openfreemap.org/styles/${theme === "dark" ? "dark" : "positron"}`,
   },
   {
@@ -45,7 +44,7 @@ export const BASEMAPS: Basemap[] = [
   },
 ];
 
-export const DEFAULT_BASEMAP_ID = "minimal";
+export const DEFAULT_BASEMAP_ID = "streets";
 
 const { minLat, maxLat, minLng, maxLng } = METRO_CEBU_BBOX;
 
@@ -55,9 +54,9 @@ export const METRO_CEBU_BOUNDS: [[number, number], [number, number]] = [
   [maxLng, maxLat],
 ];
 
-/** Center of Metro Cebu, the default view before fitting to content. */
-export const MAP_DEFAULT_CENTER: [number, number] = [(minLng + maxLng) / 2, (minLat + maxLat) / 2];
-export const MAP_DEFAULT_ZOOM = 10;
+/** Cebu City and Mandaue, where most routes run: the view before fitting to content. */
+export const MAP_DEFAULT_CENTER: [number, number] = [123.905, 10.315];
+export const MAP_DEFAULT_ZOOM = 11;
 
 /** The map style for a basemap id in the given theme. */
 export function basemapStyle(id: string, theme: MapTheme): string | maplibregl.StyleSpecification {

@@ -14,7 +14,7 @@ export default function BasemapSwitcher({ value, onChange }: { value: string; on
           onClick={() => onChange(basemap.id)}
           aria-pressed={value === basemap.id}
           className={cn(
-            "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+            "rounded-md min-h-9 px-2.5 text-xs font-medium transition-colors",
             value === basemap.id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
           )}
         >

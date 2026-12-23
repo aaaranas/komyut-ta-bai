@@ -1,147 +1,141 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import AnswerButtons from "@/components/alerts/AnswerButtons";
 import EventRow from "@/components/alerts/EventRow";
-import WeatherPanel from "@/components/alerts/WeatherPanel";
 import HazardPanel from "@/components/alerts/HazardPanel";
+import WeatherPanel from "@/components/alerts/WeatherPanel";
 import { useConditions } from "@/components/providers/ConditionsProvider";
 import { Button } from "@/components/ui/button";
-import { REPORT_CATEGORIES, type ReportCategory } from "@/core/sensing/types";
+import type { PublicEvent } from "@/core/snapshot";
 import { getStop } from "@/core/transit/catalog";
-import { formatAge } from "@/core/transit/time";
+import { haversineKm } from "@/core/transit/geo";
+import { formatAge, minutesBetween } from "@/core/transit/time";
+import { useMyTripEvents } from "@/hooks/useMyTripEvents";
 import { useNow } from "@/hooks/useNow";
-import { CATEGORY_CONFIG, eventHeadline } from "@/lib/presentation";
+import { currentLocation, type Fix } from "@/lib/location";
 import { cn } from "@/lib/utils";
 
-const ConditionsMapCanvas = dynamic(() => import("@/components/alerts/ConditionsMapCanvas"), {
-  ssr: false,
-  loading: () => <div className="h-64 w-full rounded-xl bg-muted md:h-full" />,
-});
+const NEAR_KM = 3;
+const FILTERS = { all: "All", near: "Near me", mine: "On my routes", official: "Official" } as const;
+type Filter = keyof typeof FILTERS;
+
+const EMPTY: Record<Filter, string> = {
+  all: "Nothing verified right now. That means no confirmed reports, not that every road is clear.",
+  near: `Nothing verified within ${NEAR_KM} km of you.`,
+  mine: "Nothing on your active or saved trips. Save a trip from its plan to watch it here.",
+  official: "No active official records.",
+};
 
 export default function AlertsView() {
   const { snapshot, status, refresh } = useConditions();
   const now = useNow();
-  const [filter, setFilter] = useState<ReportCategory | "all">("all");
+  const myTrips = useMyTripEvents();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [here, setHere] = useState<Fix | null>(null);
+  const [locating, setLocating] = useState<"idle" | "busy" | "failed">("idle");
   const [refreshing, setRefreshing] = useState(false);
 
-  const all = useMemo(() => snapshot?.events ?? [], [snapshot]);
-  const events = useMemo(
-    () =>
-      all
-        .filter((event) => filter === "all" || event.category === filter)
-        .sort(
-          (a, b) =>
-            Number(b.status === "corroborated") - Number(a.status === "corroborated") || b.confidence - a.confidence
-        ),
-    [all, filter]
-  );
+  const shows = useMemo(() => {
+    const mine = new Set(myTrips.flatMap((trip) => trip.events.map((event) => event.id)));
+    return (event: PublicEvent) => {
+      if (filter === "mine") return mine.has(event.id);
+      if (filter === "official") return event.official !== null;
+      if (filter === "near") {
+        const stop = getStop(event.stop_id);
+        return Boolean(here && stop && haversineKm(here, stop) <= NEAR_KM);
+      }
+      return true;
+    };
+  }, [filter, here, myTrips]);
 
-  const markers = events.flatMap((event) => {
-    const stop = getStop(event.stop_id);
-    if (!stop) return [];
-    return [
-      {
-        id: event.id,
-        lng: stop.lng,
-        lat: stop.lat,
-        color: CATEGORY_CONFIG[event.category].hex,
-        label: `${eventHeadline(event.category, event.details)}, ${stop.name}`,
-        strong: event.status === "corroborated",
-      },
-    ];
-  });
+  const events = (snapshot?.events ?? []).filter(shows).sort((a, b) => b.confidence - a.confidence);
+  const pending = (snapshot?.pending ?? []).filter(shows);
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await refresh();
-    setRefreshing(false);
+  // A one-time look, only because the rider tapped "Near me"; nothing is sent.
+  const choose = async (next: Filter) => {
+    setFilter(next);
+    if (next !== "near" || here) return;
+    setLocating("busy");
+    const fix = await currentLocation();
+    setHere(fix);
+    setLocating(fix ? "idle" : "failed");
   };
 
-  const countOf = (category: ReportCategory) => all.filter((event) => event.category === category).length;
-
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-8">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-8">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[2rem] font-extrabold leading-tight tracking-[-0.025em]">Alerts</h1>
-          <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-            Verified reports that are changing routes right now.
-            {snapshot && ` Updated ${formatAge((now.getTime() - new Date(snapshot.generated_at).getTime()) / 60_000)}.`}{" "}
-            <button
-              type="button"
-              onClick={() => void handleRefresh()}
-              disabled={refreshing}
-              className="font-medium text-foreground underline underline-offset-4 disabled:opacity-60"
-            >
-              {refreshing ? "Refreshing" : "Refresh"}
-            </button>
-          </p>
-        </div>
-        <Button asChild size="sm" className="shrink-0">
+        <h1 className="text-[2rem] font-extrabold leading-tight tracking-[-0.025em]">Alerts</h1>
+        <Button asChild>
           <Link href="/report">Report</Link>
         </Button>
       </div>
-
+      {snapshot && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Updated {formatAge(minutesBetween(snapshot.generated_at, now))}.{" "}
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={() => {
+              setRefreshing(true);
+              void refresh().finally(() => setRefreshing(false));
+            }}
+            className="min-h-8 font-medium text-foreground underline underline-offset-4 disabled:opacity-60"
+          >
+            {refreshing ? "Refreshing" : "Refresh"}
+          </button>
+        </p>
+      )}
       {snapshot?.storage === "temporary" && (
         <p className="mt-4 border-l-[3px] border-warn pl-3 text-sm">
           Reports on this server are kept in temporary storage and may reset when it restarts.
         </p>
       )}
 
-      <div role="group" aria-label="Filter by type" className="scrollbar-thin -mx-4 mt-6 flex gap-1.5 overflow-x-auto px-4">
-        {(["all", ...REPORT_CATEGORIES] as const).map((key) => {
-          const active = filter === key;
-          const count = key === "all" ? all.length : countOf(key);
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setFilter(key)}
-              className={cn(
-                "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
-                active ? "border-foreground bg-foreground text-background" : "border-input hover:bg-accent"
-              )}
-            >
-              {key !== "all" && (
-                <span className="size-2 rounded-full" style={{ backgroundColor: CATEGORY_CONFIG[key].hex }} aria-hidden="true" />
-              )}
-              {key === "all" ? "All" : CATEGORY_CONFIG[key].label}
-              <span className={cn("tabular-nums", active ? "text-background/70" : "text-muted-foreground")}>{count}</span>
-            </button>
-          );
-        })}
+      <div role="group" aria-label="Show" className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {(Object.keys(FILTERS) as Filter[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={filter === key}
+            onClick={() => void choose(key)}
+            className={cn(
+              "min-h-11 rounded-lg border px-3 text-sm font-medium",
+              filter === key ? "border-foreground bg-foreground text-background" : "border-input hover:bg-accent"
+            )}
+          >
+            {FILTERS[key]}
+          </button>
+        ))}
       </div>
 
-      {status === "loading" ? (
-        <p className="mt-8 text-sm text-muted-foreground">Checking conditions…</p>
-      ) : status === "unavailable" ? (
-        <p className="mt-8 text-sm text-muted-foreground">
-          Live conditions can&apos;t be reached right now. Trip plans still work from route data.
+      {!snapshot ? (
+        <p className="mt-8 text-muted-foreground">
+          {status === "loading" ? "Checking conditions…" : "Alerts can't be loaded right now. Check your connection and try again."}
+        </p>
+      ) : filter === "near" && locating !== "idle" ? (
+        <p className="mt-8 flex items-center gap-2 text-muted-foreground">
+          {locating === "busy" ? (
+            <>
+              <Loader2 className="size-4 animate-spin" /> Finding where you are…
+            </>
+          ) : (
+            "Your location isn't available. Allow location for this site, or use another filter."
+          )}
         </p>
       ) : (
-        <div className="mt-5 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10">
-          <div className="md:order-2">
-            <div className="h-64 md:sticky md:top-20 md:h-[calc(100dvh-8rem)]">
-              <ConditionsMapCanvas markers={markers} />
-            </div>
-          </div>
-          <div className="mt-4 md:order-1 md:mt-0">
+        <>
+          <section className="mt-7" aria-labelledby="verified">
+            <h2 id="verified" className="text-base font-bold">
+              Verified ({events.length})
+            </h2>
+            <p className="text-sm text-muted-foreground">These change routes right now.</p>
             {events.length === 0 ? (
-              <div className="py-6">
-                <p className="text-sm font-semibold">Nothing verified right now</p>
-                <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-                  That means no confirmed reports, not that every road is clear. Seeing a problem?{" "}
-                  <Link href="/report" className="font-medium text-foreground underline underline-offset-4">
-                    Report it
-                  </Link>
-                  .
-                </p>
-              </div>
+              <p className="mt-3 max-w-prose rounded-xl bg-muted px-4 py-3.5 text-sm">{EMPTY[filter]}</p>
             ) : (
-              <ul className="divide-y border-y">
+              <ul className="mt-2 divide-y border-y">
                 {events.map((event) => (
                   <li key={event.id}>
                     <EventRow event={event} />
@@ -149,10 +143,28 @@ export default function AlertsView() {
                 ))}
               </ul>
             )}
-            {snapshot && <WeatherPanel weather={snapshot.weather ?? null} />}
-            {snapshot && <HazardPanel hazards={snapshot.hazards} />}
-          </div>
-        </div>
+          </section>
+
+          {pending.length > 0 && (
+            <section className="mt-9" aria-labelledby="pending">
+              <h2 id="pending" className="text-base font-bold">
+                Pending ({pending.length})
+              </h2>
+              <p className="text-sm text-muted-foreground">Reported but not confirmed. Routes don&apos;t change. Can you see any of these?</p>
+              <ul className="mt-2 space-y-3">
+                {pending.map((event) => (
+                  <li key={event.id} className="rounded-xl border border-dashed border-muted-foreground px-4 pb-4">
+                    <EventRow event={event} variant="brief" />
+                    <AnswerButtons event={event} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {(filter === "all" || filter === "official") && <HazardPanel hazards={snapshot.hazards} />}
+          {filter === "all" && <WeatherPanel weather={snapshot.weather ?? null} />}
+        </>
       )}
     </main>
   );

@@ -2,11 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { compileConditions, type CompiledConditions } from "@/core/planner";
-import type { ConditionsSnapshot, PublicEvent } from "@/core/snapshot";
+import { effectsAt, type ConditionsSnapshot, type PublicEvent } from "@/core/snapshot";
 import { api } from "@/lib/api";
 
 const POLL_MS = 60_000;
-/** A snapshot older than this (e.g. served from the offline cache) is stale. */
+/** A snapshot older than this is stale. */
 const STALE_AFTER_MS = 3 * 60_000;
 
 export type ConditionsStatus = "loading" | "live" | "stale" | "unavailable";
@@ -14,7 +14,9 @@ export type ConditionsStatus = "loading" | "live" | "stale" | "unavailable";
 interface ConditionsValue {
   snapshot: ConditionsSnapshot | null;
   status: ConditionsStatus;
+  /** Graph effects for a trip leaving now. */
   compiled: CompiledConditions | null;
+  /** Published and pending events. */
   eventsById: ReadonlyMap<string, PublicEvent>;
   refresh: () => Promise<void>;
 }
@@ -23,8 +25,8 @@ const ConditionsContext = createContext<ConditionsValue | null>(null);
 
 /**
  * Fetches the live conditions snapshot on load, every minute while the tab
- * is visible, and when the device comes back online. The planner keeps
- * working on the baseline dataset whenever the snapshot is unavailable.
+ * is visible, and when the device comes back online. Without a snapshot,
+ * trips are planned from route data only, and the screens say so.
  */
 export function ConditionsProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = useState<ConditionsSnapshot | null>(null);
@@ -58,13 +60,7 @@ export function ConditionsProvider({ children }: { children: React.ReactNode }) 
     };
   }, [refresh]);
 
-  // Recompile only when the graph effects change, so plans stay stable
-  // across polls that bring no new conditions.
-  const effectsKey = snapshot ? JSON.stringify(snapshot.effects) : null;
-  const compiled = useMemo(
-    () => (effectsKey === null ? null : compileConditions(JSON.parse(effectsKey))),
-    [effectsKey]
-  );
+  const compiled = useCompiled(snapshot, now);
 
   const value = useMemo<ConditionsValue>(() => {
     let status: ConditionsStatus = "loading";
@@ -78,12 +74,23 @@ export function ConditionsProvider({ children }: { children: React.ReactNode }) 
       snapshot,
       status,
       compiled,
-      eventsById: new Map((snapshot?.events ?? []).map((event) => [event.id, event])),
+      eventsById: new Map([...(snapshot?.events ?? []), ...(snapshot?.pending ?? [])].map((event) => [event.id, event])),
       refresh,
     };
   }, [snapshot, failed, now, compiled, refresh]);
 
   return <ConditionsContext.Provider value={value}>{children}</ConditionsContext.Provider>;
+}
+
+/** Recompiles only when the effects change, so plans stay put across polls that bring nothing new. */
+function useCompiled(snapshot: ConditionsSnapshot | null, at: number): CompiledConditions | null {
+  const effectsKey = snapshot ? JSON.stringify(effectsAt(snapshot, new Date(at))) : null;
+  return useMemo(() => (effectsKey === null ? null : compileConditions(JSON.parse(effectsKey))), [effectsKey]);
+}
+
+/** Graph effects expected for a trip leaving at `departure`. */
+export function useConditionsAt(departure: Date): CompiledConditions | null {
+  return useCompiled(useConditions().snapshot, departure.getTime());
 }
 
 export function useConditions(): ConditionsValue {

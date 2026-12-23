@@ -8,7 +8,11 @@ export const STORAGE_KEYS = {
   recentSearches: "komyut-recent-searches",
   installDismissed: "komyut-install-dismissed",
   labKey: "komyut-lab-key",
-  onboarded: "komyut-onboarded",
+  welcomed: "komyut-welcomed",
+  savedTrips: "komyut-saved-trips",
+  answeredEvents: "komyut-answered-events",
+  textSize: "komyut-text-size",
+  activeTrip: "komyut-active-trip",
 } as const;
 
 export function readJson<T>(key: string, fallback: T): T {

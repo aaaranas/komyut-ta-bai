@@ -3,8 +3,9 @@
 import EventRow from "@/components/alerts/EventRow";
 import { useConditions } from "@/components/providers/ConditionsProvider";
 import { hopMinutes } from "@/core/planner";
+import { timeBinOf } from "@/core/sensing/traces";
 import { getStop } from "@/core/transit/catalog";
-import { formatDuration } from "@/core/transit/time";
+import { cebuDepartureTime, formatDuration } from "@/core/transit/time";
 import type { Route } from "@/core/transit/types";
 
 /**
@@ -19,11 +20,12 @@ export default function RouteLiveStatus({ route }: { route: Route }) {
     );
   }
 
+  const bin = timeBinOf(cebuDepartureTime(new Date(snapshot.as_of)));
   const stops = new Set(route.stop_ids);
   const events = snapshot.events.filter(
     (event) => stops.has(event.stop_id) && (event.route_id === null || event.route_id === route.id)
   );
-  const observed = snapshot.travel_times.filter((aggregate) => aggregate.route_id === route.id);
+  const observed = snapshot.travel_times.filter((aggregate) => aggregate.route_id === route.id && aggregate.bin === bin);
 
   return (
     <section className="mt-8" aria-labelledby="live">
@@ -45,7 +47,7 @@ export default function RouteLiveStatus({ route }: { route: Route }) {
       {observed.length > 0 && (
         <table className="mt-4 w-full border-y text-sm">
           <caption className="pb-1 text-left text-xs text-muted-foreground">
-            Ride times from riders who shared them, last 2 hours (median)
+            Ride times from riders who shared them, at this time of day (median)
           </caption>
           <tbody className="divide-y">
             {observed.map((aggregate) => {

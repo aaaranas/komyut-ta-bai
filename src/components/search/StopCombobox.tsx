@@ -3,7 +3,7 @@
 import { Loader2, LocateFixed } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { StopKind } from "@/components/common/badges";
-import { HUB_STOP_TYPES, scopedStops as stops } from "@/core/transit/catalog";
+import { HUB_STOP_TYPES, scopedStops } from "@/core/transit/catalog";
 import { nearest } from "@/core/transit/geo";
 import type { Stop } from "@/core/transit/types";
 import { cn } from "@/lib/utils";
@@ -21,8 +21,8 @@ function matchStops(query: string): Stop[] {
   const needle = query.trim().toLowerCase();
   const matched =
     needle === ""
-      ? stops
-      : stops.filter(
+      ? scopedStops()
+      : scopedStops().filter(
           (stop) => stop.name.toLowerCase().includes(needle) || stop.municipality.toLowerCase().includes(needle)
         );
   return [...matched].sort(byHubThenName).slice(0, 50);
@@ -73,7 +73,7 @@ export default function StopCombobox({ label, placeholder, value, onChange, vari
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setNearbyStops(
-          nearest({ lat: position.coords.latitude, lng: position.coords.longitude }, stops, 8).map(({ item }) => item)
+          nearest({ lat: position.coords.latitude, lng: position.coords.longitude }, scopedStops(), 8).map(({ item }) => item)
         );
         setGeoState("idle");
         setOpen(true);
@@ -125,7 +125,7 @@ export default function StopCombobox({ label, placeholder, value, onChange, vari
           onMouseDown={(event) => event.preventDefault()}
           disabled={geoState === "loading"}
           className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-md transition-colors",
+            "grid size-11 shrink-0 place-items-center rounded-md transition-colors",
             geoState === "error" ? "text-destructive" : isNearbyMode ? "text-foreground" : "text-muted-foreground hover:text-foreground"
           )}
         >

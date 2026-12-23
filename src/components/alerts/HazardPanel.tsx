@@ -1,6 +1,6 @@
 "use client";
 
-import { ReplayTag } from "@/components/common/badges";
+import { OfficialBadge, ReplayTag } from "@/components/common/badges";
 import type { ConditionsSnapshot } from "@/core/snapshot";
 import { formatAge } from "@/core/transit/time";
 import { useNow } from "@/hooks/useNow";
@@ -8,7 +8,7 @@ import { useNow } from "@/hooks/useNow";
 const CONNECTION = {
   live: "Live feed",
   cached: "Cached copy",
-  manual: "Official (manual): entered by hand, not a live feed",
+  manual: "Entered by hand from a published record, not a live feed",
 } as const;
 
 const KIND = {
@@ -37,6 +37,7 @@ export default function HazardPanel({ hazards }: { hazards: ConditionsSnapshot["
             <li key={notice.observation_id} className="py-3">
               <p className="text-sm font-semibold">
                 {notice.title}
+                <OfficialBadge connection={notice.connection} className="ml-2 align-middle" />
                 {notice.replay && <ReplayTag className="ml-2 align-middle" />}
               </p>
               <p className="text-sm text-muted-foreground">

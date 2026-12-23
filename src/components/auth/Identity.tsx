@@ -1,29 +1,12 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { signInWithGoogle, signOutOfGoogle } from "@/app/actions/auth";
+import { useIdentity } from "@/components/providers/IdentityProvider";
 import { Button } from "@/components/ui/button";
-import { api, type Identity } from "@/lib/api";
+import { allows, consentIsCurrent } from "@/core/sensing/consent";
+import { setChoice, setWelcomed, useConsent } from "@/lib/consent";
 import { cn } from "@/lib/utils";
-
-/** How this visitor contributes; null while loading or when the server can't be reached. */
-export function useIdentity(): { identity: Identity | null; reload: () => Promise<void> } {
-  const [identity, setIdentity] = useState<Identity | null>(null);
-  const reload = useCallback(async () => {
-    try {
-      setIdentity(await api.identity());
-    } catch {
-      setIdentity(null);
-    }
-  }, []);
-  useEffect(() => {
-    // Identity depends on browser cookies and the device id.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void reload();
-  }, [reload]);
-  return { identity, reload };
-}
 
 export function DevModeChip({ className }: { className?: string }) {
   return (
@@ -36,9 +19,10 @@ export function DevModeChip({ className }: { className?: string }) {
 
 export function SignInButton({ label = "Sign in with Google", className }: { label?: string; className?: string }) {
   const pathname = usePathname();
+  const query = useSearchParams().toString();
   return (
-    <form action={signInWithGoogle.bind(null, pathname || "/")}>
-      <Button type="submit" className={className}>
+    <form action={signInWithGoogle.bind(null, `${pathname}${query ? `?${query}` : ""}`)}>
+      <Button type="submit" size="lg" className={className}>
         {label}
       </Button>
     </form>
@@ -49,7 +33,7 @@ export function SignOutButton({ redirectTo }: { redirectTo?: string }) {
   const pathname = usePathname();
   return (
     <form action={signOutOfGoogle.bind(null, redirectTo ?? pathname ?? "/")}>
-      <Button type="submit" variant="outline" size="sm">
+      <Button type="submit" variant="outline">
         Sign out
       </Button>
     </form>
@@ -57,38 +41,58 @@ export function SignOutButton({ redirectTo }: { redirectTo?: string }) {
 }
 
 /**
- * Planning stays open; contributing needs Google sign-in when it is
- * configured. Other people only ever see the random nickname.
+ * Shows `children` once the person may contribute; otherwise the one step
+ * that's missing: accepting the terms, turning reporting on, or signing in.
+ * Planning never goes through this.
  */
-export function ContributionGate({ children }: { children: React.ReactNode }) {
-  const { identity } = useIdentity();
-  if (!identity) return <>{children}</>;
-  if (identity.mode === "dev") {
-    return (
-      <>
-        <DevModeChip className="mt-4" />
-        {children}
-      </>
-    );
-  }
-  if (!identity.signed_in) {
-    return (
-      <div className="mt-6 rounded-xl border p-5">
-        <p className="text-[15px] font-semibold">Sign in to report</p>
-        <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-          Reports and confirmations need a Google sign-in so one person counts once. Others see only a random
-          nickname, never your name or email. Trip planning works without signing in.
-        </p>
-        <SignInButton className="mt-4" />
-      </div>
-    );
-  }
+export function ContributionGate({ children, compact = false }: { children: React.ReactNode; compact?: boolean }) {
+  const { identity, canContribute, reload } = useIdentity();
+  const consent = useConsent();
+
+  const step = !consentIsCurrent(consent)
+    ? {
+        title: "Read the terms first",
+        text: "Reporting is for people 18 and older who agree to how reports are used.",
+        action: (
+          <Button size="lg" onClick={() => setWelcomed(false)}>
+            Read and choose
+          </Button>
+        ),
+      }
+    : !allows(consent, "reporting")
+      ? {
+          title: "Reporting is off",
+          text: "You turned it off, or haven't turned it on yet. You can change this any time in Me.",
+          action: (
+            <Button size="lg" onClick={() => setChoice("reporting", true)}>
+              Turn on reporting
+            </Button>
+          ),
+        }
+      : identity === null
+        ? {
+            title: "Can't reach the server",
+            text: "Reporting needs a connection.",
+            action: (
+              <Button size="lg" variant="outline" onClick={() => void reload()}>
+                Try again
+              </Button>
+            ),
+          }
+        : !canContribute
+          ? {
+              title: "Sign in to report",
+              text: "One person counts once. Others see only a random nickname, never your name or email.",
+              action: <SignInButton />,
+            }
+          : null;
+
+  if (step === null) return <>{children}</>;
   return (
-    <>
-      <p className="mt-4 text-xs text-muted-foreground">
-        Reporting as <span className="font-semibold text-foreground">{identity.nickname}</span>.
-      </p>
-      {children}
-    </>
+    <div className={cn("rounded-xl border p-4", compact ? "mt-3" : "mt-6")}>
+      <p className="text-base font-semibold">{step.title}</p>
+      <p className="mb-3 mt-1 max-w-prose text-sm text-muted-foreground">{step.text}</p>
+      {step.action}
+    </div>
   );
 }

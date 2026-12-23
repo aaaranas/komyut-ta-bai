@@ -55,7 +55,7 @@ export default function LiveImpact({ status, baseline, live, usualToday, view, o
   if (status === "unavailable" || !live) {
     return (
       <Notice tone="warn">
-        Live conditions are unavailable, so this estimate uses route data only. Reported delays and flooding are not
+        No connection to live conditions, so this estimate uses route data only. Reported delays and floods are not
         included.
       </Notice>
     );

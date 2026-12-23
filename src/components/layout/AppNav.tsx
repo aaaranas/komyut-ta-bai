@@ -1,21 +1,17 @@
 "use client";
 
-import { BellRing, Megaphone, Navigation, Route, ShieldCheck } from "lucide-react";
+import { BellRing, Map, Megaphone, Navigation, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useConditions } from "@/components/providers/ConditionsProvider";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  { href: "/", label: "Plan", Icon: Navigation, match: (p: string) => p === "/" || p.startsWith("/plan") },
-  { href: "/alerts", label: "Alerts", Icon: BellRing, match: (p: string) => p.startsWith("/alerts") },
+  { href: "/", label: "Plan", Icon: Navigation, match: (p: string) => p === "/" || p.startsWith("/plan") || p.startsWith("/trip") },
+  { href: "/map", label: "Map", Icon: Map, match: (p: string) => p.startsWith("/map") || p.startsWith("/routes") },
   { href: "/report", label: "Report", Icon: Megaphone, match: (p: string) => p.startsWith("/report") },
-  { href: "/routes", label: "Routes", Icon: Route, match: (p: string) => p.startsWith("/routes") },
-  { href: "/privacy", label: "Privacy", Icon: ShieldCheck, match: (p: string) => p.startsWith("/privacy") },
-];
-
-const DESKTOP_EXTRA = [
-  { href: "/about", label: "About", match: (p: string) => p.startsWith("/about") },
+  { href: "/alerts", label: "Alerts", Icon: BellRing, match: (p: string) => p.startsWith("/alerts") },
+  { href: "/me", label: "Me", Icon: UserRound, match: (p: string) => p.startsWith("/me") || p.startsWith("/about") },
 ];
 
 function useAlertCount(): number {
@@ -45,19 +41,6 @@ export function DesktopNav() {
           </Link>
         );
       })}
-      {DESKTOP_EXTRA.map(({ href, label, match }) => (
-        <Link
-          key={href}
-          href={href}
-          aria-current={match(pathname) ? "page" : undefined}
-          className={cn(
-            "text-sm transition-colors",
-            match(pathname) ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          {label}
-        </Link>
-      ))}
     </nav>
   );
 }
@@ -80,7 +63,7 @@ export function MobileTabBar() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-15 flex-col items-center justify-center gap-1 text-[11px]",
+                  "flex min-h-15 flex-col items-center justify-center gap-1 text-xs",
                   active ? "font-semibold text-foreground" : "text-muted-foreground"
                 )}
               >

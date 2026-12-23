@@ -5,13 +5,13 @@ import { Fragment } from "react";
 import { StatusLabel, StopKind, UnverifiedTag } from "@/components/common/badges";
 import RoutePlate from "@/components/common/RoutePlate";
 import { useConditions } from "@/components/providers/ConditionsProvider";
-import { useRideTracker } from "@/components/providers/RideTrackerProvider";
+import { useTrip } from "@/components/providers/TripProvider";
+import { Button } from "@/components/ui/button";
 import { endOf, type Itinerary, type Leg, type RideLeg, type WalkLeg } from "@/core/planner";
 import type { PublicEvent } from "@/core/snapshot";
 import { formatPeso } from "@/core/transit/fare";
 import { formatClock, formatDuration } from "@/core/transit/time";
 import type { Stop } from "@/core/transit/types";
-import { useConsent } from "@/hooks/useConsent";
 import { CATEGORY_CONFIG, MODE_CONFIG, eventHeadline, routeSubtitle, routeTitle } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +52,7 @@ function StopRow({
 }) {
   return (
     <li className={cn(GRID, "min-h-10")}>
-      <span className="self-center whitespace-nowrap text-right text-[13px] font-semibold tabular-nums">{formatClock(time)}</span>
+      <span className="self-center whitespace-nowrap text-right text-[0.8125rem] font-semibold tabular-nums">{formatClock(time)}</span>
       <span className="relative flex items-center justify-center">
         <Rail leg={before} part="top" />
         <Rail leg={after} part="bottom" />
@@ -63,7 +63,7 @@ function StopRow({
           )}
         />
       </span>
-      <p className="self-center py-1.5 text-[15px] font-semibold leading-snug">
+      <p className="self-center py-1.5 text-[0.9375rem] font-semibold leading-snug">
         {stop.name}
         <StopKind type={stop.type} />
       </p>
@@ -95,13 +95,9 @@ function TripEvents({ ids }: { ids: string[] }) {
   );
 }
 
-const TEXT_ACTION =
-  "text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60";
-
-function RideDetails({ leg }: { leg: RideLeg }) {
-  const consent = useConsent();
-  const tracker = useRideTracker();
-  const tracking = tracker.routeId === leg.route.id;
+function RideDetails({ leg, active }: { leg: RideLeg; active: boolean }) {
+  const { ridingRouteId, board, leaveRide } = useTrip();
+  const riding = active && ridingRouteId === leg.route.id;
   const stopsCount = leg.stop_ids.length - 1;
   const longWait = leg.wait_mins >= 45;
 
@@ -110,7 +106,7 @@ function RideDetails({ leg }: { leg: RideLeg }) {
       <Link href={`/routes/${leg.route.id}`} className="group flex items-start gap-2.5">
         <RoutePlate route={leg.route} />
         <span className="min-w-0">
-          <span className="block text-[15px] font-medium leading-snug group-hover:underline">{routeTitle(leg.route)}</span>
+          <span className="block text-[0.9375rem] font-medium leading-snug group-hover:underline">{routeTitle(leg.route)}</span>
           <span className="block text-xs text-muted-foreground">
             {routeSubtitle(leg.route)}
           </span>
@@ -135,19 +131,17 @@ function RideDetails({ leg }: { leg: RideLeg }) {
       )}
       <TripEvents ids={leg.event_ids} />
 
-      <div className="mt-2 flex gap-4">
-        <Link
-          href={`/report?stop=${encodeURIComponent(leg.from.id)}&route=${encodeURIComponent(leg.route.id)}`}
-          className={TEXT_ACTION}
-        >
-          Report a problem
-        </Link>
-        {consent.rideTraces && (
-          <button type="button" disabled={tracking} onClick={() => tracker.start(leg.route.id)} className={TEXT_ACTION}>
-            {tracking ? "Sharing ride time" : "Share ride time"}
-          </button>
-        )}
-      </div>
+      {active && (
+        <Button size="lg" variant={riding ? "default" : "outline"} aria-pressed={riding} className="mt-3 w-full" onClick={() => (riding ? leaveRide() : board(leg.route.id))}>
+          {riding ? "On this ride. Tap when you get off" : "I'm on this ride"}
+        </Button>
+      )}
+      <Link
+        href={`/report?stop=${encodeURIComponent(leg.from.id)}&route=${encodeURIComponent(leg.route.id)}`}
+        className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Report a problem
+      </Link>
     </div>
   );
 }
@@ -166,7 +160,7 @@ function WalkDetails({ leg }: { leg: WalkLeg }) {
 }
 
 /** The trip as a transit line: stops as nodes, each vehicle as a colored stretch. */
-export default function LegTimeline({ itinerary }: { itinerary: Itinerary }) {
+export default function LegTimeline({ itinerary, active = false }: { itinerary: Itinerary; active?: boolean }) {
   const { legs } = itinerary;
   if (legs.length === 0) return null;
   return (
@@ -179,7 +173,7 @@ export default function LegTimeline({ itinerary }: { itinerary: Itinerary }) {
             <span className="relative">
               <Rail leg={leg} part="full" />
             </span>
-            {leg.kind === "ride" ? <RideDetails leg={leg} /> : <WalkDetails leg={leg} />}
+            {leg.kind === "ride" ? <RideDetails leg={leg} active={active} /> : <WalkDetails leg={leg} />}
           </li>
           <StopRow
             stop={leg.to}

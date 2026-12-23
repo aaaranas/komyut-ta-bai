@@ -3,18 +3,20 @@
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StatusLabel } from "@/components/common/badges";
 import RoutePlate from "@/components/common/RoutePlate";
 import { useConditions } from "@/components/providers/ConditionsProvider";
 import StopCombobox from "@/components/search/StopCombobox";
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
+import { Input } from "@/components/ui/input";
 import { CATEGORY_POLICY } from "@/core/sensing/policy";
 import { REPORT_CATEGORIES, type ReportCategory, type ReportDetails } from "@/core/sensing/types";
 import { getRoute, getStop, routesAt } from "@/core/transit/catalog";
 import type { Stop } from "@/core/transit/types";
-import { updateConsent, useConsent } from "@/hooks/useConsent";
-import { api, type ReportReceipt } from "@/lib/api";
+import { markAnswered } from "@/lib/answered";
+import { api, errorMessage, type ContributorSummary, type ReportReceipt } from "@/lib/api";
 import { currentLocation } from "@/lib/location";
 import { CATEGORY_CONFIG, STATUS_CONFIG, routeTitle } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
@@ -35,33 +37,6 @@ function Step({ number, title, children }: { number: number; title: string; chil
       </h2>
       <div className="mt-3">{children}</div>
     </section>
-  );
-}
-
-function Choice({
-  selected,
-  onClick,
-  children,
-  className,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={cn(
-        "inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-colors",
-        selected ? "border-foreground bg-foreground text-background" : "border-input hover:bg-accent",
-        className
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -115,7 +90,6 @@ function detailsComplete(category: ReportCategory, details: ReportDetails): bool
 
 export default function ReportFlow() {
   const params = useSearchParams();
-  const consent = useConsent();
   const { refresh } = useConditions();
   const initialCategory = params.get("category");
   const [category, setCategory] = useState<ReportCategory | null>(
@@ -127,7 +101,15 @@ export default function ReportFlow() {
   const [minutesAgo, setMinutesAgo] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attachLocation, setAttachLocation] = useState(false);
+  const [testRef, setTestRef] = useState("");
+  const [account, setAccount] = useState<ContributorSummary | null>(null);
   const [receipt, setReceipt] = useState<ReportReceipt | null>(null);
+
+  useEffect(() => {
+    // Shows the pilot field to testers and the notice to suspended accounts.
+    void api.me().then(setAccount, () => setAccount(null));
+  }, []);
 
   const servingRoutes = useMemo(() => (stop ? routesAt(stop.id) : []), [stop]);
   const needsRoute = category ? CATEGORY_POLICY[category].requires_route : false;
@@ -139,20 +121,20 @@ export default function ReportFlow() {
     setBusy(true);
     setError(null);
     try {
-      const location = consent.reportLocation === "granted" ? await currentLocation() : null;
-      setReceipt(
-        await api.submitReport({
-          category,
-          stop_id: stop.id,
-          route_id: needsRoute ? routeId : null,
-          details,
-          observed_minutes_ago: minutesAgo,
-          location,
-        })
-      );
+      const sent = await api.submitReport({
+        category,
+        stop_id: stop.id,
+        route_id: needsRoute ? routeId : null,
+        details,
+        observed_minutes_ago: minutesAgo,
+        location: attachLocation ? await currentLocation() : null,
+        test_ref: account?.tester ? testRef : undefined,
+      });
+      markAnswered(sent.event_id);
+      setReceipt(sent);
       void refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Couldn't send the report.");
+      setError(errorMessage(caught, "Couldn't send the report."));
     } finally {
       setBusy(false);
     }
@@ -165,7 +147,7 @@ export default function ReportFlow() {
       setReceipt(await api.withdrawReport(receipt.report.id));
       void refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Couldn't withdraw the report.");
+      setError(errorMessage(caught, "Couldn't withdraw the report."));
     } finally {
       setBusy(false);
     }
@@ -175,6 +157,7 @@ export default function ReportFlow() {
     setReceipt(null);
     setCategory(null);
     setDetails({});
+    setTestRef("");
     setMinutesAgo(0);
     setError(null);
   };
@@ -188,11 +171,11 @@ export default function ReportFlow() {
           {status === "withdrawn" ? "Report withdrawn" : "Salamat, bai. Report sent."}
         </h2>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-          {status === "pending"
-            ? `Other commuters see it once another report or an official reading agrees${
-                consent.reportLocation !== "granted" ? ". Attaching your location next time makes it count more" : ""
-              }.`
-            : STATUS_CONFIG[status].description}
+          {receipt.report.test
+            ? "This is a test report. It is kept for the study and never shown to the public."
+            : status === "pending"
+              ? "Others see it as pending. It changes routes once another person or an official source agrees."
+              : STATUS_CONFIG[status].description}
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           {status !== "withdrawn" && (
@@ -212,8 +195,23 @@ export default function ReportFlow() {
     );
   }
 
+  if (account?.suspended) {
+    return (
+      <p className="mt-6 rounded-xl border p-4 text-base">
+        This account can&apos;t send reports while the researcher reviews it. You can still plan trips.
+      </p>
+    );
+  }
+
   return (
     <div>
+      {account?.tester && (
+        <label className="mt-6 block rounded-xl border-2 border-dashed border-foreground p-4 text-sm">
+          <span className="font-semibold">Test mode.</span> Your reports go to the study only and are never public.
+          <span className="mt-3 block font-medium">Script reference, e.g. T-001</span>
+          <Input value={testRef} maxLength={40} onChange={(event) => setTestRef(event.target.value)} className="mt-1 h-11" />
+        </label>
+      )}
       <Step number={1} title="What's happening?">
         <div className="grid grid-cols-2 gap-2">
           {REPORT_CATEGORIES.map((key) => {
@@ -230,7 +228,7 @@ export default function ReportFlow() {
                   setError(null);
                 }}
                 className={cn(
-                  "flex min-h-[5.5rem] flex-col justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors",
+                  "flex min-h-[5.5rem] flex-col gap-2.5 rounded-xl border p-3.5 text-left transition-colors",
                   selected ? "border-foreground ring-1 ring-foreground" : "border-input hover:bg-accent"
                 )}
               >
@@ -238,8 +236,8 @@ export default function ReportFlow() {
                   <config.Icon className="size-5" />
                 </span>
                 <span>
-                  <span className="block text-[15px] font-semibold leading-tight">{config.label}</span>
-                  <span className="block text-xs text-muted-foreground">{config.prompt}</span>
+                  <span className="block text-[0.9375rem] font-semibold leading-tight">{config.label}</span>
+                  <span className="block text-sm text-muted-foreground">{config.prompt}</span>
                 </span>
               </button>
             );
@@ -275,7 +273,7 @@ export default function ReportFlow() {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setRouteId(route.id)}
-                      className="flex min-h-12 w-full items-center gap-3 py-2 text-left"
+                      className="flex min-h-14 w-full items-center gap-3 py-2 text-left"
                     >
                       <span
                         className={cn(
@@ -314,22 +312,22 @@ export default function ReportFlow() {
             ))}
           </div>
 
-          <label className="mt-5 flex items-start gap-3 text-sm">
+          <label className="mt-5 flex min-h-12 cursor-pointer items-start gap-3 text-sm">
             <input
               type="checkbox"
-              className="mt-0.5 size-5 accent-[var(--foreground)]"
-              checked={consent.reportLocation === "granted"}
-              onChange={(event) => updateConsent({ reportLocation: event.target.checked ? "granted" : "denied" })}
+              className="mt-0.5 size-6 shrink-0 accent-[var(--foreground)]"
+              checked={attachLocation}
+              onChange={(event) => setAttachLocation(event.target.checked)}
             />
             <span>
-              <span className="block font-medium">Attach my location</span>
+              <span className="block text-base font-medium">Attach my location once</span>
               <span className="block text-muted-foreground">
-                Shows you&apos;re there, so the report counts more. Only your distance from the stop is kept.
+                Optional. Only your distance from the stop is kept, and the coordinates are thrown away.
               </span>
             </span>
           </label>
 
-          <Button size="lg" className="mt-6 w-full" disabled={busy} onClick={() => void submit()}>
+          <Button size="lg" className="mt-6 w-full" disabled={busy || (account?.tester && !testRef.trim())} onClick={() => void submit()}>
             {busy && <Loader2 className="size-4 animate-spin" />}
             Send report
           </Button>

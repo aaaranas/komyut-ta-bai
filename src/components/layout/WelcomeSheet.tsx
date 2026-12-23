@@ -1,119 +1,104 @@
 "use client";
 
-import { MapPin, Navigation, Waves } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { updateConsent, useConsent } from "@/hooks/useConsent";
-import { STORAGE_KEYS, readString, writeString } from "@/lib/storage";
+import { Segmented } from "@/components/ui/segmented";
+import { Sheet } from "@/components/ui/sheet";
+import { Toggle } from "@/components/ui/toggle";
+import { ALL_OFF, CONSENT_CHOICES, consentIsCurrent } from "@/core/sensing/consent";
+import { acceptConsent, forgetConsent, setWelcomed, useConsent, useWelcomed } from "@/lib/consent";
+import { CONSENT_TEXT, type Language } from "@/lib/consent-text";
+import { askForNotifications } from "@/lib/notify";
 
-function Toggle({
-  checked,
-  onChange,
-  title,
-  description,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  title: React.ReactNode;
-  description: string;
-}) {
-  return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border p-4">
-      <span>
-        <span className="block text-[15px] font-semibold">{title}</span>
-        <span className="mt-0.5 block text-sm text-muted-foreground">{description}</span>
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="mt-1 size-5 shrink-0 accent-[var(--foreground)]"
-      />
-    </label>
-  );
+const noop = () => () => {};
+
+/** Consent on first launch, and again whenever the consent text changes. */
+export default function WelcomeSheet() {
+  const welcomed = useWelcomed();
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  if (!hydrated || welcomed) return null;
+  return <ConsentSheet />;
 }
 
-const noopSubscribe = () => () => {};
-
-export default function WelcomeSheet() {
+function ConsentSheet() {
   const consent = useConsent();
-  const [dismissed, setDismissed] = useState(false);
-  // Server snapshot reports "onboarded" so the sheet never renders during SSR.
-  const onboarded = useSyncExternalStore(
-    noopSubscribe,
-    () => readString(STORAGE_KEYS.onboarded) !== null,
-    () => true
-  );
-  const open = !dismissed && !onboarded;
-
-  const dismiss = () => {
-    writeString(STORAGE_KEYS.onboarded, "1");
-    setDismissed(true);
-  };
-
-  if (!open) return null;
+  const [language, setLanguage] = useState<Language>("en");
+  const [choices, setChoices] = useState(consentIsCurrent(consent) ? consent.choices : ALL_OFF);
+  const [adult, setAdult] = useState(consentIsCurrent(consent));
+  const text = CONSENT_TEXT[language];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Welcome to Komyut ta Bai"
-    >
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={dismiss} />
-      <div className="relative z-10 mx-auto w-full max-w-sm rounded-t-2xl bg-background p-6 shadow-xl sm:rounded-2xl">
-        <div className="mb-5 flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-xl bg-foreground text-background">
-            <Navigation className="size-5" />
-          </span>
-          <div>
-            <h1 className="text-lg font-extrabold leading-tight">Komyut ta Bai</h1>
-            <p className="text-xs text-muted-foreground">Cebu transit planner</p>
-          </div>
+    <Sheet title={text.title}>
+      <div lang={language}>
+        <Segmented
+          label="Language / Pinulongan"
+          value={language}
+          onChange={setLanguage}
+          className="mt-3 flex w-full"
+          options={[
+            { value: "en", label: "English" },
+            { value: "ceb", label: "Cebuano" },
+          ]}
+        />
+        <p className="mt-4 text-base leading-relaxed">{text.intro}</p>
+
+        <dl className="mt-4 space-y-3 text-sm">
+          {text.points.map((point) => (
+            <div key={point.heading}>
+              <dt className="font-semibold">{point.heading}</dt>
+              <dd className="text-muted-foreground">{point.body}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <h3 className="mt-6 text-base font-bold">{text.switchesHeading}</h3>
+        <p className="text-sm text-muted-foreground">{text.switchesNote}</p>
+        <div className="mt-2 divide-y border-y">
+          {CONSENT_CHOICES.map((choice) => (
+            <Toggle
+              key={choice}
+              {...text.switches[choice]}
+              checked={choices[choice]}
+              onChange={(on) => setChoices((current) => ({ ...current, [choice]: on }))}
+            />
+          ))}
         </div>
 
-        <p className="text-[15px] leading-relaxed">
-          Find routes across Metro CebuFind routes across Cebu&apos;s jeepneys, MyBus, V-hires, buses, and ferriesapos;s jeepneys, MyBus, V-hires, and buses — adjusted live from what
-          commuters are reporting.
-        </p>
-
-        <div className="mt-5 space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Your data choices</p>
-
-          <Toggle
-            checked={consent.reportLocation === "granted"}
-            onChange={(checked) => updateConsent({ reportLocation: checked ? "granted" : "denied" })}
-            title={
-              <span className="flex items-center gap-1.5">
-                <MapPin className="size-3.5 shrink-0" />
-                Attach location to reports
-              </span>
-            }
-            description="Only your distance from the stop is kept. Coordinates are discarded."
+        <label className="mt-4 flex min-h-12 cursor-pointer items-start gap-3 text-base">
+          <input
+            type="checkbox"
+            checked={adult}
+            onChange={(event) => setAdult(event.target.checked)}
+            className="mt-0.5 size-6 shrink-0 accent-[var(--foreground)]"
           />
+          {text.adult}
+        </label>
 
-          <Toggle
-            checked={consent.rideTraces}
-            onChange={(checked) => updateConsent({ rideTraces: checked })}
-            title={
-              <span className="flex items-center gap-1.5">
-                <Waves className="size-3.5 shrink-0" />
-                Share ride times
-              </span>
-            }
-            description="Stop-to-stop durations computed on your phone. Raw GPS never leaves it."
-          />
-        </div>
-
-        <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-          No account needed. You can change these any time under Privacy.
-        </p>
-
-        <Button size="lg" className="mt-5 w-full" onClick={dismiss}>
-          Get started
+        <Button
+          size="lg"
+          className="mt-4 h-auto min-h-12 w-full whitespace-normal py-3"
+          disabled={!adult}
+          onClick={() => {
+            acceptConsent(choices);
+            if (choices.notifications) void askForNotifications();
+            setWelcomed(true);
+          }}
+        >
+          {text.accept}
+        </Button>
+        {!adult && <p className="mt-2 text-center text-sm text-muted-foreground">{text.adultHint}</p>}
+        <Button
+          size="lg"
+          variant="outline"
+          className="mt-2 h-auto min-h-12 w-full whitespace-normal py-3"
+          onClick={() => {
+            forgetConsent();
+            setWelcomed(true);
+          }}
+        >
+          {text.decline}
         </Button>
       </div>
-    </div>
+    </Sheet>
   );
 }

@@ -5,12 +5,16 @@ import { DesktopNav, MobileTabBar } from "@/components/layout/AppNav";
 import InstallPrompt from "@/components/layout/InstallPrompt";
 import LiveStatusPill from "@/components/layout/LiveStatusPill";
 import OfflineIndicator from "@/components/layout/OfflineIndicator";
-import RideTrackerBar from "@/components/layout/RideTrackerBar";
 import ThemeToggle from "@/components/layout/ThemeToggle";
 import WelcomeSheet from "@/components/layout/WelcomeSheet";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { ConditionsProvider } from "@/components/providers/ConditionsProvider";
-import { RideTrackerProvider } from "@/components/providers/RideTrackerProvider";
+import { DatasetProvider } from "@/components/providers/DatasetProvider";
+import { IdentityProvider } from "@/components/providers/IdentityProvider";
+import { TripProvider } from "@/components/providers/TripProvider";
+import TripBar from "@/components/trip/TripBar";
+import TripDialogs from "@/components/trip/TripDialogs";
+import { TEXT_SIZE_SCRIPT } from "@/lib/text-size-script";
 import "./globals.css";
 
 const overpass = Overpass({
@@ -48,30 +52,38 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning className={overpass.variable}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: TEXT_SIZE_SCRIPT }} />
+      </head>
       <body className="flex min-h-dvh flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom))] font-sans antialiased md:pb-0">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <ConditionsProvider>
-            <RideTrackerProvider>
-              <OfflineIndicator />
-              <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
-                <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4">
-                  <Link href="/" className="text-[17px] font-extrabold tracking-tight">
-                    Komyut ta Bai
-                  </Link>
-                  <div className="flex items-center gap-4">
-                    <DesktopNav />
-                    <LiveStatusPill />
-                    <ThemeToggle />
-                  </div>
-                </div>
-              </header>
-              {children}
-              <RideTrackerBar />
-              <MobileTabBar />
-              <InstallPrompt />
-              <WelcomeSheet />
-            </RideTrackerProvider>
-          </ConditionsProvider>
+          <IdentityProvider>
+            <ConditionsProvider>
+              <DatasetProvider>
+                <TripProvider>
+                  <OfflineIndicator />
+                  <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+                    <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4">
+                      <Link href="/" className="inline-flex min-h-11 items-center text-lg font-extrabold tracking-tight">
+                        Komyut ta Bai
+                      </Link>
+                      <div className="flex items-center gap-3">
+                        <DesktopNav />
+                        <LiveStatusPill />
+                        <ThemeToggle />
+                      </div>
+                    </div>
+                    <TripBar />
+                  </header>
+                  {children}
+                  <MobileTabBar />
+                  <InstallPrompt />
+                  <TripDialogs />
+                  <WelcomeSheet />
+                </TripProvider>
+              </DatasetProvider>
+            </ConditionsProvider>
+          </IdentityProvider>
         </ThemeProvider>
       </body>
     </html>

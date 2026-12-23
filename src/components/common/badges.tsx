@@ -1,4 +1,7 @@
+import { Landmark } from "lucide-react";
+import type { OfficialConnection } from "@/core/hazards/types";
 import type { EventStatus } from "@/core/sensing/types";
+import type { PublicEvent } from "@/core/snapshot";
 import type { StopType } from "@/core/transit/types";
 import { STATUS_CONFIG, STOP_TYPE_LABEL } from "@/lib/presentation";
 import { cn } from "@/lib/utils";
@@ -6,18 +9,67 @@ import { cn } from "@/lib/utils";
 /** Marks data loaded from a controlled replay scenario, never real reports. */
 export function ReplayTag({ className }: { className?: string }) {
   return (
-    <span className={cn("rounded border border-dashed border-input px-1 text-[11px] font-semibold text-muted-foreground", className)}>
+    <span className={cn("rounded border border-dashed border-input px-1 text-[0.6875rem] font-semibold text-muted-foreground", className)}>
       Replay
     </span>
   );
 }
 
-export function StatusLabel({ status, className }: { status: EventStatus | "withdrawn"; className?: string }) {
-  const config = STATUS_CONFIG[status];
+/**
+ * Verified is filled, pending is dashed, official is outlined twice, so the
+ * three can be told apart without color.
+ */
+const BADGE = {
+  verified: "border-foreground bg-foreground text-background",
+  pending: "border-dashed border-foreground bg-transparent text-foreground",
+  official: "border-foreground bg-transparent text-foreground outline outline-1 outline-offset-1 outline-foreground",
+  quiet: "border-transparent bg-muted text-muted-foreground",
+} as const;
+
+function Badge({ kind, title, Icon, children, className }: {
+  kind: keyof typeof BADGE;
+  title: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <span title={config.description} className={cn("inline-flex items-center gap-1 text-xs font-semibold", config.tone, className)}>
-      <config.Icon className="size-3.5" />
-      {config.label}
+    <span
+      title={title}
+      className={cn("inline-flex h-6 shrink-0 items-center gap-1 rounded-md border-[1.5px] px-1.5 text-xs font-semibold", BADGE[kind], className)}
+    >
+      <Icon className="size-3.5" />
+      {children}
+    </span>
+  );
+}
+
+export function StatusLabel({ status, className }: { status: EventStatus | "withdrawn"; className?: string }) {
+  const { label, description, Icon } = STATUS_CONFIG[status];
+  const kind = status === "published" ? "verified" : status === "pending" ? "pending" : "quiet";
+  return (
+    <Badge kind={kind} title={description} Icon={Icon} className={className}>
+      {label}
+    </Badge>
+  );
+}
+
+export function OfficialBadge({ connection, className }: { connection: OfficialConnection; className?: string }) {
+  const label = connection === "live" ? "Official" : `Official (${connection})`;
+  return (
+    <Badge kind="official" title="From a government source, not from a commuter." Icon={Landmark} className={className}>
+      {label}
+    </Badge>
+  );
+}
+
+/** Status and source of an event. Commuter reports never carry the official mark. */
+export function EventBadges({ event }: { event: Pick<PublicEvent, "status" | "official" | "replay"> }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <StatusLabel status={event.status} />
+      {event.official && <OfficialBadge connection={event.official.connection} />}
+      {event.replay && <ReplayTag />}
     </span>
   );
 }
@@ -48,7 +100,7 @@ export function StopKind({ type }: { type: StopType }) {
 export function UnverifiedTag({ className }: { className?: string }) {
   return (
     <span
-      className={cn("text-[11px] font-semibold text-warn", className)}
+      className={cn("text-[0.6875rem] font-semibold text-warn", className)}
       title="Imported without a field check; stops, fares, and times are approximate."
     >
       Unverified
@@ -60,7 +112,7 @@ export function UnverifiedTag({ className }: { className?: string }) {
 export function ForecastTag({ className }: { className?: string }) {
   return (
     <span
-      className={cn("rounded border border-forecast/50 px-1 text-[11px] font-semibold text-forecast", className)}
+      className={cn("rounded border border-forecast/50 px-1 text-[0.6875rem] font-semibold text-forecast", className)}
       title="A model forecast, not an observation. It can slow estimates slightly but never closes a road."
     >
       Forecast · Open-Meteo

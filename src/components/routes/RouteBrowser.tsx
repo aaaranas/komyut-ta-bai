@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { UnverifiedTag } from "@/components/common/badges";
 import RoutePlate from "@/components/common/RoutePlate";
-import { routes, scopeOf } from "@/core/transit/catalog";
+import { allRoutes, scopeOf } from "@/core/transit/catalog";
 import { describeFare } from "@/core/transit/fare";
 import { headwaySummary } from "@/core/transit/service";
 import type { Mode, Route } from "@/core/transit/types";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 type ModeFilter = Mode | "all";
 
-const SORTED = [...routes].sort(
+const sortedRoutes = () => [...allRoutes()].sort(
   (a, b) =>
     Number(a.provenance.status === "unverified") - Number(b.provenance.status === "unverified") ||
     MODE_ORDER.indexOf(a.mode) - MODE_ORDER.indexOf(b.mode) ||
@@ -32,12 +32,12 @@ function RouteRow({ route }: { route: Route }) {
     <Link href={`/routes/${route.id}`} className="flex items-start gap-3 py-3 hover:bg-accent/60 sm:-mx-2 sm:rounded-lg sm:px-2">
       <RoutePlate route={route} />
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-medium leading-snug">{routeTitle(route)}</p>
+        <p className="text-[0.9375rem] font-medium leading-snug">{routeTitle(route)}</p>
         <p className="text-xs text-muted-foreground">
           {routeSubtitle(route)}
           {route.provenance.status === "unverified" && <UnverifiedTag className="ml-2" />}
           {scopeOf(route) !== "metro" && (
-            <span className="ml-2 text-[11px] font-semibold">
+            <span className="ml-2 text-[0.6875rem] font-semibold">
               {scopeOf(route) === "partial" ? "Metro Cebu part only" : "Outside study area"}
             </span>
           )}
@@ -56,9 +56,10 @@ export default function RouteBrowser() {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const visible = useMemo(
-    () => SORTED.filter((route) => (filter === "all" || route.mode === filter) && matches(route, needle)),
+    () => sortedRoutes().filter((route) => (filter === "all" || route.mode === filter) && matches(route, needle)),
     [filter, needle]
   );
+  const routes = allRoutes();
   const unverified = visible.filter((route) => route.provenance.status === "unverified").length;
 
   return (
@@ -88,7 +89,7 @@ export default function RouteBrowser() {
               aria-pressed={active}
               onClick={() => setFilter(mode)}
               className={cn(
-                "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
+                "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
                 active ? "border-foreground bg-foreground text-background" : "border-input hover:bg-accent"
               )}
             >
@@ -117,7 +118,7 @@ export default function RouteBrowser() {
       )}
 
       {visible.length === 0 ? (
-        <p className="mt-8 text-sm text-muted-foreground">No routes match. Try a different code or place.</p>
+        <p className="mt-8 text-sm text-muted-foreground">{filter === "cbrt" ? "Cebu BRT runs between Il Corso and Cebu IT Park, but its stops and route are not in our data yet." : "No routes match. Try a different code or place."}</p>
       ) : (
         <ul className="mt-4 divide-y border-y">
           {visible.map((route) => (

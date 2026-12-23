@@ -3,23 +3,23 @@
 import { ArrowUpDown, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import ModeFilter from "@/components/search/ModeFilter";
 import StopCombobox from "@/components/search/StopCombobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { majorHubs } from "@/core/transit/catalog";
 import { toLocalDateTimeValue } from "@/core/transit/time";
-import type { Stop } from "@/core/transit/types";
+import type { Mode, Stop } from "@/core/transit/types";
 import { useRecentSearches } from "@/hooks/useRecentSearches";
 
 /** `/plan` URL; `when` omitted means "leave now". */
-export function planHref(fromId: string, toId: string, when?: string): string {
+export function planHref(fromId: string, toId: string, when?: string, modes?: readonly Mode[] | null): string {
   const params = new URLSearchParams({ from: fromId, to: toId });
   if (when) params.set("when", when);
+  if (modes) params.set("modes", modes.join(","));
   return `/plan?${params}`;
 }
-
-const HUBS = majorHubs().slice(0, 8);
 
 export default function JourneySearchForm() {
   const router = useRouter();
@@ -27,13 +27,14 @@ export default function JourneySearchForm() {
   const [destination, setDestination] = useState<Stop | null>(null);
   const [leaving, setLeaving] = useState<"now" | "later">("now");
   const [when, setWhen] = useState("");
+  const [modes, setModes] = useState<Mode[] | null>(null);
   const { searches, addSearch, clearSearches } = useRecentSearches();
 
   const handleSearch = (event: React.FormEvent) => {
     event.preventDefault();
     if (!origin || !destination) return;
     addSearch({ fromId: origin.id, toId: destination.id, fromName: origin.name, toName: destination.name });
-    router.push(planHref(origin.id, destination.id, leaving === "later" && when ? when : undefined));
+    router.push(planHref(origin.id, destination.id, leaving === "later" && when ? when : undefined, modes));
   };
 
   const chooseLeaving = (next: "now" | "later") => {
@@ -74,7 +75,7 @@ export default function JourneySearchForm() {
             setOrigin(destination);
             setDestination(origin);
           }}
-          className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <ArrowUpDown className="size-4" />
         </button>
@@ -99,6 +100,10 @@ export default function JourneySearchForm() {
             className="h-10 w-auto flex-1"
           />
         )}
+      </div>
+
+      <div className="mt-5">
+        <ModeFilter value={modes} onChange={setModes} />
       </div>
 
       <Button type="submit" size="lg" disabled={!origin || !destination} className="mt-4 w-full">
@@ -134,12 +139,12 @@ export default function JourneySearchForm() {
         <div className="mt-8">
           <h2 className="text-sm font-semibold">Start from a terminal or port</h2>
           <div className="scrollbar-thin -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-            {HUBS.map((hub) => (
+            {majorHubs().slice(0, 8).map((hub) => (
               <button
                 key={hub.id}
                 type="button"
                 onClick={() => setOrigin(hub)}
-                className="min-h-9 shrink-0 rounded-full border border-input px-3 text-sm hover:bg-accent"
+                className="min-h-11 shrink-0 rounded-lg border border-input px-3 text-sm hover:bg-accent"
               >
                 {hub.name.replace(/\s*\((CSBT|CNBT)\)/, "")}
               </button>

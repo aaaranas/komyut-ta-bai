@@ -8,13 +8,20 @@ import StopCombobox from "@/components/search/StopCombobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { HazardSourceId, OfficialKind } from "@/core/hazards/types";
-import { CATEGORY_POLICY, EFFECT_ALPHA, POLICY_VERSION, THRESHOLDS } from "@/core/sensing/policy";
+import { CATEGORY_POLICY, DEFAULT_PARAMS, EFFECT_ALPHA, POLICY_VERSION } from "@/core/sensing/policy";
 import type { EvalSplit, LabelBasis, TruthLabel } from "@/core/sensing/types";
-import { getRoute, getStop } from "@/core/transit/catalog";
+import { getRoute, getStop, routesAt } from "@/core/transit/catalog";
 import type { Stop } from "@/core/transit/types";
 import { toLocalDateTimeValue } from "@/core/transit/time";
-import { SignInButton, SignOutButton, useIdentity } from "@/components/auth/Identity";
-import { api, ApiError } from "@/lib/api";
+import { SignInButton, SignOutButton } from "@/components/auth/Identity";
+import AccountsPanel from "@/components/lab/AccountsPanel";
+import DatasetPanel from "@/components/lab/DatasetPanel";
+import InterestPanel from "@/components/lab/InterestPanel";
+import { Section, select } from "@/components/lab/parts";
+import { useIdentity } from "@/components/providers/IdentityProvider";
+import { Segmented } from "@/components/ui/segmented";
+import { api, ApiError, errorMessage } from "@/lib/api";
+import { downloadBlob } from "@/lib/download";
 import { CATEGORY_CONFIG } from "@/lib/presentation";
 import { STORAGE_KEYS, readString, writeString } from "@/lib/storage";
 import type { labOverview } from "@/server/lab";
@@ -29,29 +36,15 @@ const mins = (value: number | null) => (value === null ? "—" : `${value.toFixe
 const time = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }) : "—";
 
-function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <section className="mt-10">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-bold">{title}</h2>
-        {action}
-      </div>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
 function Metric({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="border-t pt-2">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-2xl font-extrabold tabular-nums">{value}</p>
-      {note && <p className="text-[11px] text-muted-foreground">{note}</p>}
+      {note && <p className="text-[0.6875rem] text-muted-foreground">{note}</p>}
     </div>
   );
 }
-
-const select = "h-9 rounded-md border bg-background px-2 text-sm";
 
 type RuleRow = Overview["metrics"]["rules"][number];
 
@@ -73,7 +66,6 @@ function RuleComparisonTable({ rules }: { rules: RuleRow[] }) {
         <select aria-label="Evaluation set" className={select} value={split} onChange={(e) => setSplit(e.target.value as RuleRow["split"])}>
           <option value="dev">Development set (tuning)</option>
           <option value="test">Test set (use once)</option>
-          <option value="all">All labels</option>
         </select>
       </div>
       {split === "test" && (
@@ -108,29 +100,30 @@ function RuleComparisonTable({ rules }: { rules: RuleRow[] }) {
   );
 }
 
+const EXPORTS = {
+  rides: "Field rides",
+  decisions: "Decisions (both rules)",
+  propagation: "Propagation",
+  sensitivity: "Sensitivity",
+} as const;
+
 /** CSV downloads, fetched with the same credentials as the console. */
 function ExportLinks() {
   const [error, setError] = useState<string | null>(null);
-  const download = async (kind: "rides" | "decisions" | "propagation") => {
+  const download = async (kind: keyof typeof EXPORTS) => {
     try {
-      const blob = await api.labExport(kind);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `komyut-${kind}-${new Date().toISOString().slice(0, 10)}.csv`;
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(await api.labDownload(`export?kind=${kind}`), `komyut-${kind}-${new Date().toISOString().slice(0, 10)}.csv`);
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Export failed.");
+      setError(errorMessage(caught, "Export failed."));
     }
   };
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="text-muted-foreground">Export CSV:</span>
-      {(["rides", "decisions", "propagation"] as const).map((kind) => (
+      {(Object.keys(EXPORTS) as (keyof typeof EXPORTS)[]).map((kind) => (
         <Button key={kind} variant="outline" size="sm" onClick={() => void download(kind)}>
-          {kind === "rides" ? "Field rides" : kind === "decisions" ? "Decisions (both rules)" : "Propagation"}
+          {EXPORTS[kind]}
         </Button>
       ))}
       {error && <span className="text-destructive">{error}</span>}
@@ -138,10 +131,78 @@ function ExportLinks() {
   );
 }
 
+/** How the error rates move when one parameter changes, on the development set. */
+function SensitivityTable({ rows }: { rows: Overview["metrics"]["sensitivity"] }) {
+  if (rows.every((row) => row.labeled === 0)) return null;
+  return (
+    <details className="mt-6">
+      <summary className="cursor-pointer py-2 text-sm font-semibold">Parameter sensitivity on the development set</summary>
+      <div className="overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-[480px] text-left text-sm">
+          <thead className="text-xs text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2">Parameter</th>
+              <th className="px-3 py-2">Value</th>
+              <th className="px-3 py-2">False admission</th>
+              <th className="px-3 py-2">False rejection</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={`${row.parameter}-${row.value}`} className={row.chosen ? "border-t bg-muted font-semibold" : "border-t"}>
+                <td className="px-3 py-2">{row.parameter}</td>
+                <td className="px-3 py-2 tabular-nums">
+                  {row.value}
+                  {row.chosen && " (in use)"}
+                </td>
+                <td className="px-3 py-2 tabular-nums">{pct(row.false_admission)}</td>
+                <td className="px-3 py-2 tabular-nums">{pct(row.false_rejection)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+function LabelImport({ disabled, onImport }: { disabled: boolean; onImport: (csv: string) => Promise<void> }) {
+  const [csv, setCsv] = useState("");
+  return (
+    <details className="mb-4 rounded-xl border p-4">
+      <summary className="cursor-pointer text-sm font-semibold">Label scripted test reports from a CSV</summary>
+      <p className="mt-2 text-sm text-muted-foreground">
+        One line per report: the reference the tester entered, true or false, and warmup, dev, or test.
+      </p>
+      <textarea
+        aria-label="Labels"
+        rows={5}
+        value={csv}
+        onChange={(event) => setCsv(event.target.value)}
+        placeholder={"ref,label,split\nW-001,true,warmup\nT-001,false,test"}
+        className="mt-2 w-full rounded-lg border bg-background p-3 font-mono text-sm"
+      />
+      <Button className="mt-2" disabled={disabled || !csv.trim()} onClick={() => void onImport(csv)}>
+        Save labels
+      </Button>
+    </details>
+  );
+}
+
+const TABS = [
+  { value: "evaluation", label: "Evaluation" },
+  { value: "dataset", label: "Dataset" },
+  { value: "accounts", label: "Accounts" },
+  { value: "interest", label: "Sign-ups" },
+] as const;
+type Tab = (typeof TABS)[number]["value"];
+
 export default function LabConsole() {
   const { refresh: refreshConditions } = useConditions();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("evaluation");
   const [needsKey, setNeedsKey] = useState(false);
   const [denied, setDenied] = useState<string | null>(null);
   const { identity } = useIdentity();
@@ -156,7 +217,7 @@ export default function LabConsole() {
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) setNeedsKey(true);
       if (caught instanceof ApiError && caught.status === 403) setDenied(caught.message);
-      setError(caught instanceof Error ? caught.message : "Could not load the lab.");
+      setError(errorMessage(caught, "Could not load the lab."));
     }
   }, []);
 
@@ -171,7 +232,7 @@ export default function LabConsole() {
       await task();
       await Promise.all([load(), refreshConditions()]);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Action failed.");
+      setError(errorMessage(caught, "Action failed."));
     } finally {
       setBusy(false);
     }
@@ -201,7 +262,6 @@ export default function LabConsole() {
     );
   }
 
-  const { verification, propagation, accuracy } = data.metrics;
   return (
     <div>
       <p className="mt-4 max-w-prose border-l-[3px] border-warn pl-3 text-sm">
@@ -212,44 +272,52 @@ export default function LabConsole() {
       </p>
       {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
 
-      <section className="mt-8 rounded-2xl border-2 border-dashed p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-bold">Defense demo setup</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Load all 4 scenarios at once to show every feature to the committee.
-            </p>
-          </div>
-          <Button
-            disabled={busy}
-            onClick={() => void run(() => api.labPost("demo", {}))}
-          >
-            Load all demo data
-          </Button>
-        </div>
-        <ol className="mt-4 space-y-1.5 text-sm">
-          {[
-            ["Welcome screen", "Clear browser data or open in Incognito — fires on first visit"],
-            ["Plan", "Search Anjo World → SM Parkmall — sees flooding reroute from Scenario 1"],
-            ["Alerts", "All 4 categories visible: flooding, delay, full vehicle, road disruption"],
-            ["Report", "Submit a new report — watch it appear in Alerts and affect planning"],
-            ["Privacy", "Show consent controls and contributor pseudonym"],
-            ["About", "Thesis title, verification formula, all 8 system modules"],
-            ["Lab (here)", "Show confidence scores, propagation time, verification metrics"],
-          ].map(([step, note], i) => (
-            <li key={step} className="flex gap-3">
-              <span className="mt-0.5 size-5 shrink-0 rounded-full bg-muted text-center text-xs font-bold leading-5 tabular-nums">
-                {i + 1}
-              </span>
-              <span>
-                <span className="font-semibold">{step}</span>
-                <span className="ml-2 text-muted-foreground">{note}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {notice && (
+        <p className="mt-3 text-sm" role="status">
+          {notice}
+        </p>
+      )}
 
+      <div className="scrollbar-thin -mx-4 mt-6 overflow-x-auto px-4">
+        <Segmented label="Console section" value={tab} onChange={setTab} options={[...TABS]} />
+      </div>
+      {tab === "dataset" && <DatasetPanel />}
+      {tab === "accounts" && <AccountsPanel />}
+      {tab === "interest" && <InterestPanel />}
+      {tab === "evaluation" && (
+        <Evaluation
+          data={data}
+          busy={busy}
+          run={run}
+          reload={() => void load()}
+          onImportLabels={(csv) =>
+            run(async () => {
+              const { labeled, missing } = await api.labPost<{ labeled: number; missing: string[] }>("labels/import", { csv });
+              setNotice(`Labeled ${labeled} reports.${missing.length > 0 ? ` No report found for ${missing.join(", ")}.` : ""}`);
+            })
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function Evaluation({
+  data,
+  busy,
+  run,
+  reload,
+  onImportLabels,
+}: {
+  data: Overview;
+  busy: boolean;
+  run: (task: () => Promise<unknown>) => Promise<void>;
+  reload: () => void;
+  onImportLabels: (csv: string) => Promise<void>;
+}) {
+  const { verification, propagation, accuracy, warmup, sensitivity } = data.metrics;
+  return (
+    <div>
       <Section title="Objective 4 metrics" action={<ExportLinks />}>
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
           <Metric label="Verification precision" value={pct(verification.precision)} note={`${verification.labeled} labeled reports (all sets)`} />
@@ -263,6 +331,13 @@ export default function LabConsole() {
         </div>
 
         <RuleComparisonTable rules={data.metrics.rules} />
+        {warmup.length > 0 && (
+          <p className="mt-3 max-w-prose text-sm text-muted-foreground">
+            Warm-up reputations held during the test:{" "}
+            {warmup.map((tester) => `${tester.nickname} ${tester.score.toFixed(2)}`).join(", ")}.
+          </p>
+        )}
+        <SensitivityTable rows={sensitivity} />
 
         <div className="mt-3 overflow-x-auto rounded-xl border">
           <table className="w-full min-w-[560px] text-left text-sm">
@@ -274,6 +349,8 @@ export default function LabConsole() {
                 <th className="px-3 py-2">Enriched MAE</th>
                 <th className="px-3 py-2">Baseline MAPE</th>
                 <th className="px-3 py-2">Enriched MAPE</th>
+                <th className="px-3 py-2">Median gain</th>
+                <th className="px-3 py-2">Segments replaced</th>
                 <th className="px-3 py-2">Wilcoxon p</th>
               </tr>
             </thead>
@@ -286,6 +363,8 @@ export default function LabConsole() {
                   <td className="px-3 py-2 tabular-nums">{mins(row.enriched_mae)}</td>
                   <td className="px-3 py-2 tabular-nums">{pct(row.baseline_mape)}</td>
                   <td className="px-3 py-2 tabular-nums">{pct(row.enriched_mape)}</td>
+                  <td className="px-3 py-2 tabular-nums">{mins(row.median_difference)}</td>
+                  <td className="px-3 py-2 tabular-nums">{pct(row.replaced_share)}</td>
                   <td className="px-3 py-2 tabular-nums" title={`${row.wilcoxon.method}, n = ${row.wilcoxon.n}`}>
                     {pValue(row.wilcoxon.p)}
                   </td>
@@ -295,18 +374,27 @@ export default function LabConsole() {
           </table>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Wilcoxon signed-rank on paired absolute errors (baseline vs enriched) for the same departures.
+          Wilcoxon signed-rank on paired absolute errors (baseline vs enriched) for the same departures. Median gain is baseline error minus enriched error.
         </p>
       </Section>
 
       <Section
         title="Controlled replay scenarios"
         action={
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() => api.labDelete("demo"))}>
-            Clear replay data
-          </Button>
+          <span className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={busy || !data.replays_allowed} onClick={() => void run(() => api.labPost("scenarios/all", {}))}>
+              Load all
+            </Button>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() => api.labDelete("scenarios"))}>
+              Clear replay data
+            </Button>
+          </span>
         }
       >
+        <p className="mb-4 max-w-prose text-sm text-muted-foreground">
+          Replays appear in the app for everyone, marked Replay.
+          {!data.replays_allowed && " They are off on this deployment; set KOMYUT_DEMO=on to allow them."}
+        </p>
         <ul className="grid gap-x-8 gap-y-5 md:grid-cols-2">
           {data.scenarios.map((scenario) => (
             <li key={scenario.id} className="border-t pt-3">
@@ -316,7 +404,7 @@ export default function LabConsole() {
               <Button
                 size="sm"
                 className="mt-2"
-                disabled={busy}
+                disabled={busy || !data.replays_allowed}
                 onClick={() => void run(() => api.labPost("scenarios", { scenario_id: scenario.id }))}
               >
                 Load
@@ -368,11 +456,12 @@ export default function LabConsole() {
       <Section
         title={`Reports & ground-truth labels (${data.reports.length})`}
         action={
-          <Button variant="ghost" size="sm" onClick={() => void load()}>
+          <Button variant="ghost" size="sm" onClick={reload}>
             Reload
           </Button>
         }
       >
+        <LabelImport disabled={busy} onImport={onImportLabels} />
         <div className="overflow-x-auto border-y">
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="text-xs text-muted-foreground">
@@ -391,6 +480,7 @@ export default function LabConsole() {
                     <span className="font-medium">{CATEGORY_CONFIG[report.category].label}</span>{" "}
                     <span className="text-xs text-muted-foreground">({report.kind})</span>
                     {report.replay && <ReplayTag className="ml-1" />}
+                    {report.test && <span className="ml-1 text-xs font-semibold">Test {report.test.ref ?? "(no reference)"}</span>}
                     <p className="text-xs text-muted-foreground">
                       {getStop(report.stop_id)?.name}
                       {report.distance_to_stop_m !== null ? `, ${report.distance_to_stop_m} m away` : ", no location"}
@@ -398,7 +488,7 @@ export default function LabConsole() {
                   </td>
                   <td className="px-3 py-2 text-xs">
                     <span className="font-mono">{report.contributor.slice(0, 10)}…</span>
-                    <p className="text-muted-foreground">credibility {report.credibility.toFixed(2)}</p>
+                    <p className="text-muted-foreground">reputation {report.credibility.toFixed(2)}</p>
                   </td>
                   <td className="px-3 py-2 text-xs tabular-nums">{time(report.submitted_at)}</td>
                   <td className="px-3 py-2"><StatusLabel status={report.event_status} /></td>
@@ -432,8 +522,8 @@ export default function LabConsole() {
               <tr>
                 <th className="px-3 py-2">Category</th>
                 <th className="px-3 py-2">Match window</th>
-                <th className="px-3 py-2">Half-life</th>
-                <th className="px-3 py-2">Max age</th>
+                <th className="px-3 py-2">Decay constant τ</th>
+                <th className="px-3 py-2">Conflict window</th>
                 <th className="px-3 py-2">Needs clearance when blocking</th>
               </tr>
             </thead>
@@ -442,8 +532,8 @@ export default function LabConsole() {
                 <tr key={key} className="border-t">
                   <td className="px-3 py-2">{policy.label}</td>
                   <td className="px-3 py-2 tabular-nums">{policy.match_window_mins} min</td>
-                  <td className="px-3 py-2 tabular-nums">{policy.half_life_mins} min</td>
-                  <td className="px-3 py-2 tabular-nums">{policy.max_age_mins} min</td>
+                  <td className="px-3 py-2 tabular-nums">{policy.tau_mins} min</td>
+                  <td className="px-3 py-2 tabular-nums">{policy.conflict_window_mins} min</td>
                   <td className="px-3 py-2">{policy.clearance_required ? "Yes" : "No"}</td>
                 </tr>
               ))}
@@ -451,12 +541,12 @@ export default function LabConsole() {
           </table>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Thresholds: publish (θ_pub) ≥ {THRESHOLDS.publish}, expire (θ_exp) below {THRESHOLDS.expire}, corroborated ≥{" "}
-          {THRESHOLDS.corroborated}, blocking (θ_block) ≥ {THRESHOLDS.blocking} with ≥{" "}
-          {THRESHOLDS.blocking_min_independent_sources} independent sources (an official reading counts as one). Edge
-          weights: w = w₀ · (1 + α·C) with α = {EFFECT_ALPHA.flooding.passable}/{EFFECT_ALPHA.flooding.impassable} for
-          passable/impassable flooding and {EFFECT_ALPHA.road_disruption.slow}/{EFFECT_ALPHA.road_disruption.closed} for
-          slow/closed roads; delays add C × the reported minutes.
+          Provisional until the development set. Publish (θ_pub) ≥ {DEFAULT_PARAMS.publish}, expire (θ_exp) below{" "}
+          {DEFAULT_PARAMS.expire}, close a road (θ_block) ≥ {DEFAULT_PARAMS.block}, conflict margin δ ={" "}
+          {DEFAULT_PARAMS.margin}, forgetting λ = {DEFAULT_PARAMS.forgetting}, official reputation R_off ={" "}
+          {DEFAULT_PARAMS.official_reputation}. Edge weights: w = w₀ · (1 + α·C) with α = {EFFECT_ALPHA.flooding.passable}/
+          {EFFECT_ALPHA.flooding.impassable} for passable/impassable flooding and {EFFECT_ALPHA.road_disruption.slow}/
+          {EFFECT_ALPHA.road_disruption.closed} for slow/closed roads; delays add C × the reported minutes.
         </p>
       </Section>
     </div>
@@ -512,6 +602,7 @@ function LabelControl({
         title={split !== null ? "Labeled reports stay in their set." : "Development labels tune parameters; test labels are held out."}
         onChange={(event) => setChosenSplit(event.target.value as EvalSplit)}
       >
+        <option value="warmup">warm-up</option>
         <option value="dev">dev set</option>
         <option value="test">test set</option>
       </select>
@@ -523,8 +614,13 @@ function ValidationForm({ disabled, onSubmit }: { disabled: boolean; onSubmit: (
   const [origin, setOrigin] = useState<Stop | null>(null);
   const [destination, setDestination] = useState<Stop | null>(null);
   const [departAt, setDepartAt] = useState(() => toLocalDateTimeValue(new Date()));
+  const [routeId, setRouteId] = useState("");
   const [observed, setObserved] = useState("");
   const [condition, setCondition] = useState<"baseline" | "disruption">("baseline");
+  const corridors =
+    origin && destination
+      ? routesAt(origin.id).filter((route) => route.stop_ids.includes(destination.id) && route.provenance.status === "verified")
+      : [];
   return (
     <Section title="Record a field validation ride">
       <form
@@ -538,11 +634,23 @@ function ValidationForm({ disabled, onSubmit }: { disabled: boolean; onSubmit: (
             depart_at: departAt,
             observed_mins: Number(observed),
             condition,
+            route_id: corridors.some((route) => route.id === routeId) ? routeId : undefined,
           }).then(() => setObserved(""));
         }}
       >
         <StopCombobox label="Boarded at" placeholder="Origin stop" value={origin} onChange={setOrigin} />
         <StopCombobox label="Arrived at" placeholder="Destination stop" value={destination} onChange={setDestination} />
+        <label className="block text-sm">
+          Route ridden (verified routes only)
+          <select className={`${select} mt-1 w-full`} value={routeId} onChange={(e) => setRouteId(e.target.value)}>
+            <option value="">Any verified route</option>
+            {corridors.map((route) => (
+              <option key={route.id} value={route.id}>
+                {route.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="text-sm">
             Departed (Cebu time)

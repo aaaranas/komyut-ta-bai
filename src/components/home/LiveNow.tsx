@@ -31,10 +31,12 @@ export default function LiveNow() {
         <p className="py-3 text-sm text-muted-foreground">Checking conditions…</p>
       ) : status === "unavailable" ? (
         <p className="py-3 text-sm text-muted-foreground">
-          Live conditions can&apos;t be reached. Trip plans still work from route data.
+          Alerts can&apos;t be loaded. Check your connection.
         </p>
       ) : events.length === 0 ? (
-        <p className="py-3 text-sm text-muted-foreground">No verified reports right now.</p>
+        <p className="py-3 text-sm text-muted-foreground">
+          No verified alerts right now.{(snapshot?.pending.length ?? 0) > 0 && ` ${snapshot!.pending.length} waiting for confirmation.`}
+        </p>
       ) : (
         <ul className="divide-y">
           {events.slice(0, SHOWN).map((event) => (
@@ -50,7 +52,7 @@ export default function LiveNow() {
           <span className="font-semibold">On the road and something&apos;s wrong?</span>{" "}
           <span className="text-muted-foreground">Report a delay, flood, full ride, or road problem.</span>
         </p>
-        <Button asChild size="sm" className="shrink-0">
+        <Button asChild className="shrink-0">
           <Link href="/report">Report</Link>
         </Button>
       </div>
