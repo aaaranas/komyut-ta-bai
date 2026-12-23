@@ -91,9 +91,12 @@ const DISABLED: WeatherSnapshot = {
 
 const holder = globalThis as typeof globalThis & { __komyutWeather?: ReturnType<typeof createWeatherService> };
 
-/** Process-wide rainfall forecast. Set KOMYUT_WEATHER=off to disable (offline development, tests). */
+/**
+ * Process-wide rainfall forecast. Off unless KOMYUT_WEATHER=on: the study
+ * excludes private weather services, so this is an extra outside its scope.
+ */
 export async function currentWeather(stops: readonly Stop[]): Promise<WeatherSnapshot> {
-  if (process.env.KOMYUT_WEATHER === "off") return DISABLED;
+  if (process.env.KOMYUT_WEATHER !== "on") return DISABLED;
   holder.__komyutWeather ??= createWeatherService();
   return holder.__komyutWeather(stops);
 }

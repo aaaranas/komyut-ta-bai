@@ -1,6 +1,7 @@
 import type { ConditionEffect, EffectTarget } from "@/core/planner/conditions";
-import { ADDITIVE_EFFECT, EFFECT_ALPHA, TRAVEL_TIME_POLICY } from "@/core/sensing/policy";
-import type { TransitEvent, TravelTimeAggregate } from "@/core/sensing/types";
+import { ADDITIVE_EFFECT, EFFECT_ALPHA } from "@/core/sensing/policy";
+import { isSupported } from "@/core/sensing/traces";
+import type { TimeBin, TransitEvent, TravelTimeAggregate } from "@/core/sensing/types";
 import { ROAD_MODES, type Route } from "@/core/transit/types";
 
 const ROAD_AND_FOOT: EffectTarget[] = [...ROAD_MODES, "walk"];
@@ -11,15 +12,20 @@ export interface EffectContext {
   headwayOf: (route: Route) => number;
 }
 
+type EffectInput = Pick<
+  TransitEvent,
+  "id" | "stop_id" | "route_id" | "category" | "status" | "confidence" | "details" | "blocking"
+>;
+
 /**
- * Translates an active event into one graph operation, scaled by its
- * confidence C: w = w₀ · (1 + αₖ · C) for area conditions, C × the reported
- * minutes for delays, C × a headway of boarding wait for full vehicles. Only
- * blocking events disable edges, and a full vehicle never disables a route —
- * it adds a wait for that service at that stop only.
+ * Equation 4: translates a published event into one graph operation scaled by
+ * its confidence C. Area conditions multiply, w = w₀ · (1 + αₖ · C). Delays and
+ * full vehicles take their severity from the event (αₖ · w₀ = the reported
+ * minutes, or a headway), which adds C × those minutes. Only blocking events
+ * disable edges, and a full vehicle never disables a route.
  */
-export function eventEffect(event: TransitEvent, context: EffectContext): ConditionEffect | null {
-  if (event.status !== "uncertain" && event.status !== "corroborated") return null;
+export function eventEffect(event: EffectInput, context: EffectContext): ConditionEffect | null {
+  if (event.status !== "published") return null;
   const c = Math.min(1, Math.max(0, event.confidence));
   const base = { event_id: event.id, stop_id: event.stop_id };
 
@@ -77,14 +83,10 @@ export function eventEffect(event: TransitEvent, context: EffectContext): Condit
   }
 }
 
-/** Aggregated GPS travel times replace baseline hop times where well supported. */
-export function travelTimeEffects(aggregates: readonly TravelTimeAggregate[]): ConditionEffect[] {
+/** Aggregated travel times for one time bin replace the baseline hop times where well supported. */
+export function travelTimeEffects(aggregates: readonly TravelTimeAggregate[], bin: TimeBin): ConditionEffect[] {
   return aggregates
-    .filter(
-      (aggregate) =>
-        aggregate.samples >= TRAVEL_TIME_POLICY.min_samples &&
-        aggregate.contributors >= TRAVEL_TIME_POLICY.min_contributors
-    )
+    .filter((aggregate) => aggregate.bin === bin && isSupported(aggregate))
     .map((aggregate) => ({
       kind: "observed_time",
       route_id: aggregate.route_id,
@@ -97,7 +99,7 @@ export function travelTimeEffects(aggregates: readonly TravelTimeAggregate[]): C
 
 /** Plain-language consequence of an effect, for alerts. */
 export function describeEffect(effect: ConditionEffect | null, routeName?: string): string {
-  if (!effect) return "No change to route recommendations.";
+  if (!effect) return "Doesn't change routes yet.";
   switch (effect.kind) {
     case "closure":
       return effect.targets.includes("walk")

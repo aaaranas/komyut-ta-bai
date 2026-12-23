@@ -125,6 +125,9 @@ export function normalizeRoute(record: RouteRecord): Route {
     provenance: {
       status: record.unverified ? "unverified" : "verified",
       date: record.verified_date,
+      source: record.source,
+      tier: record.source_tier,
+      retrieved: record.retrieved_date,
       source_url: record.source_url,
     },
     notes: record.notes,
@@ -193,7 +196,25 @@ export function normalizeNetwork(
   routeRecords: RouteRecord[],
   transferRecords: TransferRecord[]
 ): Network {
-  const stops: Stop[] = stopRecords.map((record) => ({ ...record }));
+  const stops: Stop[] = stopRecords.map((record) => ({
+    id: record.id,
+    name: record.name,
+    lat: record.lat,
+    lng: record.lng,
+    municipality: record.municipality,
+    type: record.type,
+    ...(record.verified_date || record.unverified
+      ? {
+          provenance: {
+            status: record.unverified ? ("unverified" as const) : ("verified" as const),
+            date: record.verified_date ?? record.retrieved_date ?? "",
+            source: record.source,
+            tier: record.source_tier,
+            retrieved: record.retrieved_date,
+          },
+        }
+      : {}),
+  }));
   const routes = routeRecords.map(normalizeRoute);
   const curated: Transfer[] = transferRecords.map((record) => ({
     from_stop_id: record.from_stop_id,

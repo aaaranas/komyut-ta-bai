@@ -45,6 +45,8 @@ model Report {
   distance_to_stop_m Int?
   withdrawn_at       DateTime? @db.Timestamptz(3)
   replay             Json?
+  /// Set for closed-pilot test reports, which are never public.
+  test               Json?
 
   @@index([contributor])
   @@index([submitted_at])
@@ -57,7 +59,7 @@ model Label {
   basis      String
   labeled_at DateTime @db.Timestamptz(3)
   note       String?
-  /// "dev" (parameter tuning) or "test" (used once for the reported results).
+  /// "warmup" (sets tester reputations), "dev" (parameter tuning), or "test" (used once for the reported results).
   split      String   @default("dev")
 }
 
@@ -113,6 +115,9 @@ model Validation {
   observed_mins  Float
   baseline_mins  Float?
   enriched_mins  Float?
+  route_id       String?
+  segments_total    Int?
+  segments_replaced Int?
   recorded_at    DateTime @db.Timestamptz(3)
   note           String?
 }
@@ -122,4 +127,94 @@ model PropagationMark {
   event_id                String   @id
   source_at               DateTime @db.Timestamptz(3)
   first_route_response_at DateTime @db.Timestamptz(3)
+}
+
+// ── Consent, moderation, and the closed pilot ─────────────────────────────
+
+/// The consent version an account accepted, when, and its current switches.
+model Consent {
+  id          String   @id
+  contributor String
+  version     String
+  accepted_at DateTime @db.Timestamptz(3)
+  updated_at  DateTime @db.Timestamptz(3)
+  adult       Boolean
+  choices     Json
+
+  @@index([contributor])
+}
+
+model Suspension {
+  contributor String   @id
+  reason      String
+  created_at  DateTime @db.Timestamptz(3)
+}
+
+model Tester {
+  contributor String   @id
+  role        String
+  added_at    DateTime @db.Timestamptz(3)
+}
+
+/// A user's flag that a report is false or harmful.
+model MisuseFlag {
+  id          String    @id
+  event_id    String
+  report_ids  Json
+  reason      String
+  flagged_by  String
+  created_at  DateTime  @db.Timestamptz(3)
+  reviewed_at DateTime? @db.Timestamptz(3)
+}
+
+// ── Rides ─────────────────────────────────────────────────────────────────
+
+/// A ride that left its mapped line; only the nearest stop and a rounded distance are kept.
+model RouteDeviation {
+  id             String   @id
+  route_id       String
+  near_stop_id   String
+  max_distance_m Int
+  contributor    String
+  observed_at    DateTime @db.Timestamptz(3)
+}
+
+/// Latest stop-level position of a shared ride; removed within minutes.
+model SharedRide {
+  id          String   @id
+  contributor String
+  route_id    String
+  stop_id     String
+  updated_at  DateTime @db.Timestamptz(3)
+}
+
+// ── Dataset snapshots and administration ──────────────────────────────────
+
+model DatasetSnapshot {
+  id          String   @id
+  uploaded_at DateTime @db.Timestamptz(3)
+  uploaded_by String
+  note        String
+  files       Json
+  report      Json
+  active      Boolean
+  frozen      Boolean
+}
+
+model AuditEntry {
+  id     String   @id
+  at     DateTime @db.Timestamptz(3)
+  actor  String
+  action String
+  detail String
+}
+
+/// Dataset files ("dataset") and interest sign-ups ("interest"), read only on demand.
+model Document {
+  collection String
+  id         String
+  body       Json
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([collection, id])
 }

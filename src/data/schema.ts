@@ -1,4 +1,4 @@
-import type { Mode, ServiceEvidence, StopType } from "@/core/transit/types";
+import type { Mode, ServiceEvidence, SourceTier, StopType } from "@/core/transit/types";
 
 /**
  * Authoring format for the curated dataset. Records stay close to how
@@ -6,13 +6,27 @@ import type { Mode, ServiceEvidence, StopType } from "@/core/transit/types";
  * `src/core/transit/normalize.ts` turns them into the planner's model.
  */
 
-export interface StopRecord {
+/** Where a record came from (Tables 6 and 7 of the manuscript). */
+export interface SourceFields {
+  source?: string;
+  source_tier?: SourceTier;
+  /** Date the source was consulted, YYYY-MM-DD. */
+  retrieved_date?: string;
+}
+
+export interface StopRecord extends SourceFields {
   id: string;
   name: string;
   lat: number;
   lng: number;
   municipality: string;
   type: StopType;
+  /** Set for records uploaded from QGIS; older records leave these out. */
+  verified_date?: string;
+  unverified?: boolean;
+  /** Position logged in the field; a stop is confirmed within 25 m of it. */
+  field_lat?: number;
+  field_lng?: number;
 }
 
 export type FareRecord =
@@ -40,7 +54,7 @@ export interface DepartureRecord {
   times: string[];
 }
 
-export interface RouteRecord {
+export interface RouteRecord extends SourceFields {
   id: string;
   name: string;
   mode: Mode;

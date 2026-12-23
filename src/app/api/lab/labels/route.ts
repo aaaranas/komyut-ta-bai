@@ -5,7 +5,7 @@ import { setLabel } from "@/server/lab";
 /** Attach an independently justified ground-truth label to a report. */
 export async function POST(request: Request) {
   return handle(async () => {
-    await requireLabAccess(request);
-    return json(await setLabel(await readBody(request)));
+    const actor = await requireLabAccess(request);
+    return json(await setLabel(await readBody(request), actor));
   });
 }

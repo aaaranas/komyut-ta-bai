@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { compileConditions } from "@/core/planner/conditions";
 import { buildGraph } from "@/core/planner/graph";
 import { planJourney, retimeItinerary } from "@/core/planner";
-import { planOnGraph, retimeOnGraph } from "@/core/planner/search";
+import { planOnGraph, planOptionsOnGraph, retimeOnGraph } from "@/core/planner/search";
 import type { PlanRequest } from "@/core/planner/types";
 import { normalizeNetwork } from "@/core/transit/normalize";
 import type { RouteRecord, StopRecord } from "@/data/schema";
@@ -138,6 +138,42 @@ describe("time-dependent planner", () => {
     // ~10 km on a jeepney: ₱13 for the first 4 km + ₱2/km after.
     const { km } = outcome.itinerary.legs[0] as { km: number };
     assert.equal(outcome.itinerary.fare, Math.round(13 + (km - 4) * 2));
+  });
+});
+
+describe("preferences and filters", () => {
+  // A→D directly by a slow cheap jeepney (60 min, ₱13), or by two faster vehicles (10 + 10 min, ₱40).
+  const choices = buildGraph(
+    normalizeNetwork(
+      [stop("A", 10.3), stop("B", 10.31), stop("D", 10.33)],
+      [
+        route({ id: "slow", stops: seq("A", "D"), duration_mins: 60, fare: { base_fare: 13, flat: true }, direction: "one_way" }),
+        route({ id: "fast1", stops: seq("A", "B"), mode: "mybus", duration_mins: 10, fare: { base_fare: 20, flat: true }, direction: "one_way" }),
+        route({ id: "fast2", stops: seq("B", "D"), mode: "mybus", duration_mins: 10, fare: { base_fare: 20, flat: true }, direction: "one_way", unverified: true }),
+      ],
+      []
+    )
+  );
+  const base = { origin: "A", destination: "D", depart: at(8 * 60) };
+
+  it("offers the fastest trip and merges rankings won by the same trip", () => {
+    const options = planOptionsOnGraph(choices, base);
+    assert.deepEqual(options.map((o) => [o.best_for, o.itinerary.rides, o.itinerary.fare]), [
+      [["fastest"], 2, 40],
+      [["fewest_transfers", "cheapest"], 1, 13],
+    ]);
+    assert.equal(Math.round(options[0].itinerary.total_mins), 30); // two 5-minute waits + 10 + 10
+  });
+
+  it("rides only the chosen modes, verified routes, or corridor", () => {
+    const rides = (extra: Partial<PlanRequest>) => {
+      const outcome = planOnGraph(choices, { ...base, preference: "fastest", ...extra });
+      return outcome.status === "ok" ? outcome.itinerary.rides : outcome.status;
+    };
+    assert.equal(rides({ modes: ["jeepney"] }), 1);
+    assert.equal(rides({ modes: ["ferry"] }), "no_route");
+    assert.equal(rides({ verifiedOnly: true }), 1);
+    assert.equal(rides({ routeIds: ["slow"] }), 1);
   });
 });
 

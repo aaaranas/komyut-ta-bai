@@ -51,3 +51,21 @@ export function nearest<T extends LatLng>(
     .sort((a, b) => a.km - b.km)
     .slice(0, count);
 }
+
+/** Distance in metres from a point to a [lng, lat] polyline, on a local flat projection. */
+export function distanceToLineM(point: LatLng, line: readonly [number, number][]): number {
+  const kLat = 111_320;
+  const kLng = kLat * Math.cos(toRadians(point.lat));
+  let best = Infinity;
+  for (let i = 0; i < line.length; i++) {
+    const ax = (line[i][0] - point.lng) * kLng;
+    const ay = (line[i][1] - point.lat) * kLat;
+    const next = line[Math.min(i + 1, line.length - 1)];
+    const dx = (next[0] - point.lng) * kLng - ax;
+    const dy = (next[1] - point.lat) * kLat - ay;
+    const length2 = dx * dx + dy * dy;
+    const t = length2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length2));
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}

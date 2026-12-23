@@ -5,6 +5,7 @@ export const MODE_SHORT: Record<Mode, string> = {
   jeepney: "PUJ",
   mjeepney: "e-PUJ",
   mybus: "MyBus",
+  cbrt: "CBRT",
   bus: "Bus",
   vhire: "V-hire",
   ferry: "Ferry",

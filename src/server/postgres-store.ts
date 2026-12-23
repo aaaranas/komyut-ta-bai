@@ -1,7 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { StorageMode } from "@/core/snapshot";
-import { emptyDatabase, prune, type Database, type Store } from "@/server/store";
+import { emptyDatabase, prune, type Database, type DocumentCollection, type Store } from "@/server/store";
 
 type Row = Record<string, unknown>;
 type Tx = Prisma.TransactionClient | PrismaClient;
@@ -59,12 +59,14 @@ const TABLES: { [K in TableName]: Table<K> } = {
       ...r,
       details: json(r.details),
       replay: json(r.replay),
+      test: json(r.test),
       observed_at: date(r.observed_at),
       submitted_at: date(r.submitted_at),
       withdrawn_at: maybeDate(r.withdrawn_at),
     }),
     fromRow: (row) => ({
       ...as<Item<"reports">>(row),
+      test: optional(row.test),
       observed_at: iso(row.observed_at),
       submitted_at: iso(row.submitted_at),
       withdrawn_at: maybeIso(row.withdrawn_at),
@@ -114,8 +116,22 @@ const TABLES: { [K in TableName]: Table<K> } = {
     name: "validations",
     delegate: (tx) => d(tx, "validation"),
     key: "id",
-    toRow: (v) => ({ ...v, note: v.note ?? null, recorded_at: date(v.recorded_at) }),
-    fromRow: (row) => ({ ...as<Item<"validations">>(row), note: optional<string>(row.note), recorded_at: iso(row.recorded_at) }),
+    toRow: (v) => ({
+      ...v,
+      route_id: v.route_id ?? null,
+      segments_total: v.segments_total ?? null,
+      segments_replaced: v.segments_replaced ?? null,
+      note: v.note ?? null,
+      recorded_at: date(v.recorded_at),
+    }),
+    fromRow: (row) => ({
+      ...as<Item<"validations">>(row),
+      route_id: optional<string>(row.route_id),
+      segments_total: optional<number>(row.segments_total),
+      segments_replaced: optional<number>(row.segments_replaced),
+      note: optional<string>(row.note),
+      recorded_at: iso(row.recorded_at),
+    }),
   },
   propagation: {
     name: "propagation",
@@ -127,6 +143,62 @@ const TABLES: { [K in TableName]: Table<K> } = {
       source_at: iso(row.source_at),
       first_route_response_at: iso(row.first_route_response_at),
     }),
+  },
+  consents: {
+    name: "consents",
+    delegate: (tx) => d(tx, "consent"),
+    key: "id",
+    toRow: (c) => ({ ...c, choices: json(c.choices), accepted_at: date(c.accepted_at), updated_at: date(c.updated_at) }),
+    fromRow: (row) => ({ ...as<Item<"consents">>(row), accepted_at: iso(row.accepted_at), updated_at: iso(row.updated_at) }),
+  },
+  suspensions: {
+    name: "suspensions",
+    delegate: (tx) => d(tx, "suspension"),
+    key: "contributor",
+    toRow: (s) => ({ ...s, created_at: date(s.created_at) }),
+    fromRow: (row) => ({ ...as<Item<"suspensions">>(row), created_at: iso(row.created_at) }),
+  },
+  testers: {
+    name: "testers",
+    delegate: (tx) => d(tx, "tester"),
+    key: "contributor",
+    toRow: (t) => ({ ...t, added_at: date(t.added_at) }),
+    fromRow: (row) => ({ ...as<Item<"testers">>(row), added_at: iso(row.added_at) }),
+  },
+  flags: {
+    name: "flags",
+    delegate: (tx) => d(tx, "misuseFlag"),
+    key: "id",
+    toRow: (f) => ({ ...f, report_ids: json(f.report_ids), created_at: date(f.created_at), reviewed_at: maybeDate(f.reviewed_at) }),
+    fromRow: (row) => ({ ...as<Item<"flags">>(row), created_at: iso(row.created_at), reviewed_at: maybeIso(row.reviewed_at) }),
+  },
+  deviations: {
+    name: "deviations",
+    delegate: (tx) => d(tx, "routeDeviation"),
+    key: "id",
+    toRow: (x) => ({ ...x, observed_at: date(x.observed_at) }),
+    fromRow: (row) => ({ ...as<Item<"deviations">>(row), observed_at: iso(row.observed_at) }),
+  },
+  shared_rides: {
+    name: "shared_rides",
+    delegate: (tx) => d(tx, "sharedRide"),
+    key: "id",
+    toRow: (r) => ({ ...r, updated_at: date(r.updated_at) }),
+    fromRow: (row) => ({ ...as<Item<"shared_rides">>(row), updated_at: iso(row.updated_at) }),
+  },
+  datasets: {
+    name: "datasets",
+    delegate: (tx) => d(tx, "datasetSnapshot"),
+    key: "id",
+    toRow: (s) => ({ ...s, files: json(s.files), report: json(s.report), uploaded_at: date(s.uploaded_at) }),
+    fromRow: (row) => ({ ...as<Item<"datasets">>(row), uploaded_at: iso(row.uploaded_at) }),
+  },
+  audit: {
+    name: "audit",
+    delegate: (tx) => d(tx, "auditEntry"),
+    key: "id",
+    toRow: (a) => ({ ...a, at: date(a.at) }),
+    fromRow: (row) => ({ ...as<Item<"audit">>(row), at: iso(row.at) }),
   },
 };
 
@@ -207,6 +279,29 @@ export class PostgresStore implements Store {
 
   async storageMode(): Promise<StorageMode> {
     return "postgres";
+  }
+
+  async putDocument(collection: DocumentCollection, id: string, body: unknown): Promise<void> {
+    const value = body as Prisma.InputJsonValue;
+    await this.prisma.document.upsert({
+      where: { collection_id: { collection, id } },
+      create: { collection, id, body: value },
+      update: { body: value },
+    });
+  }
+
+  async getDocument<T>(collection: DocumentCollection, id: string): Promise<T | null> {
+    const row = await this.prisma.document.findUnique({ where: { collection_id: { collection, id } } });
+    return row ? (row.body as T) : null;
+  }
+
+  async listDocuments<T>(collection: DocumentCollection): Promise<T[]> {
+    const rows = await this.prisma.document.findMany({ where: { collection }, orderBy: { id: "asc" } });
+    return rows.map((row) => row.body as T);
+  }
+
+  async deleteDocument(collection: DocumentCollection, id: string): Promise<void> {
+    await this.prisma.document.deleteMany({ where: { collection, id } });
   }
 
   /** Bulk insert for the one-time JSON import; existing rows are left alone. */

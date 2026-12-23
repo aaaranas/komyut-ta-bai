@@ -1,6 +1,6 @@
 import type { HazardSourceId, OfficialConnection } from "@/core/hazards/types";
 
-/** The four commuter report categories (Chapter 1.5.3 delimitation). */
+/** The four commuter report categories (Section 1.6 delimitation). */
 export type ReportCategory = "delay" | "flooding" | "full_vehicle" | "road_disruption";
 
 export const REPORT_CATEGORIES: readonly ReportCategory[] = [
@@ -11,10 +11,9 @@ export const REPORT_CATEGORIES: readonly ReportCategory[] = [
 ];
 
 /**
- * A direct observation, a confirmation of an event someone else reported,
- * or a statement that the condition has cleared. Confirmations are kept
- * separate because several of them may repeat one visible claim rather than
- * independently observe the event (Lorenz et al., 2011).
+ * A direct observation, a "Yes" to a confirmation prompt, or a "No" / cleared
+ * statement. Observations and confirmations support an event; clearances
+ * oppose it. All are weighted by the contributor's reputation and age only.
  */
 export type ReportKind = "observation" | "confirmation" | "clearance";
 
@@ -54,10 +53,16 @@ export interface Report {
   distance_to_stop_m: number | null;
   withdrawn_at: string | null;
   replay: ReplayTag | null;
+  /** Scripted report from a closed-pilot tester: evaluated apart, never public. */
+  test?: { ref: string | null } | null;
 }
 
-/** Labels used to tune parameters ("dev") are kept apart from the held-out "test" set. */
-export type EvalSplit = "dev" | "test";
+/**
+ * "warmup" outcomes set tester reputations before the labeled-report test;
+ * "dev" labels tune parameters; the "test" set is used once. Warm-up reports
+ * belong to neither evaluation set.
+ */
+export type EvalSplit = "warmup" | "dev" | "test";
 
 export interface ReportLabel {
   report_id: string;
@@ -82,50 +87,58 @@ export interface Evidence {
   details: ReportDetails;
   observed_at: string;
   submitted_at: string;
-  /** Contributor reputation or source credibility, 0–1. */
-  credibility: number;
-  /** Spatial consistency multiplier (on site, unknown, or far away). */
-  site_factor: number;
+  /** Official readings stop counting after their validity period. */
+  valid_until?: string;
   official?: { source: HazardSourceId; connection: OfficialConnection };
   replay: boolean;
 }
 
-export type EventStatus = "pending" | "uncertain" | "corroborated" | "cleared" | "expired";
+/**
+ * pending: held, waiting for evidence (or for a conflict to resolve).
+ * published: C reached θ_pub; it changes routes until it expires or clears.
+ */
+export type EventStatus = "pending" | "published" | "cleared" | "expired";
 
 export interface EvidenceWeight {
   evidence_id: string;
   origin: Evidence["origin"];
   kind: ReportKind;
   age_mins: number;
+  /** Reputation when the report arrived. */
+  reputation: number;
+  /** R · e^(−Δt/τ) */
   weight: number;
-  site_factor: number;
-  official_source?: HazardSourceId;
-  official_connection?: OfficialConnection;
 }
 
-/** A cluster of matched evidence about one condition at one place and service. */
+/** A candidate event: matched evidence about one condition at one place and service. */
 export interface TransitEvent {
   id: string;
   category: ReportCategory;
   stop_id: string;
   route_id: string | null;
   status: EventStatus;
-  /** Support discounted by clearance evidence, 0–1. */
+  /** C = 1 − Π(1 − Rᵢ e^(−Δtᵢ/τ)) over the supporting side. */
   confidence: number;
+  /** S for each side of a possible conflict: Σ Rᵢ e^(−Δtᵢ/τ). */
   support: number;
-  counter: number;
+  opposition: number;
+  /** Opposite claims with neither side leading by δ. */
+  contested: boolean;
   blocking: boolean;
   details: ReportDetails;
   independent_sources: number;
   official_sources: number;
   confirmations: number;
+  opposing_sources: number;
+  official: { source: HazardSourceId; connection: OfficialConnection } | null;
   first_observed_at: string;
   last_observed_at: string;
   first_submitted_at: string;
-  /** When confidence first reached the publication threshold. */
+  /** When confidence first reached θ_pub. */
   published_at: string | null;
-  /** When the event stops influencing routing absent new evidence (null = until cleared). */
+  /** When the event would stop affecting routes with no new evidence. */
   expires_at: string | null;
+  closed_at: string | null;
   evidence_ids: string[];
   weights: EvidenceWeight[];
   replay: boolean;
@@ -135,6 +148,14 @@ export interface Reputation {
   score: number;
   positive: number;
   negative: number;
+}
+
+/** How a closed event judged one contributor's report. */
+export interface ReportOutcome {
+  event_id: string;
+  contributor: string;
+  accurate: boolean;
+  at: string;
 }
 
 export interface SegmentObservation {
@@ -149,12 +170,37 @@ export interface SegmentObservation {
   replay: ReplayTag | null;
 }
 
+/** Day type and part of day that travel times are grouped by. */
+export type TimeBin = `${"weekday" | "weekend"}-${"early" | "am_peak" | "midday" | "pm_peak" | "evening"}`;
+
 export interface TravelTimeAggregate {
   route_id: string;
   from_stop_id: string;
   to_stop_id: string;
+  bin: TimeBin;
   median_mins: number;
   samples: number;
   contributors: number;
   latest_at: string;
+}
+
+/** A ride whose trace left the mapped line; raw points stay on the phone. */
+export interface RouteDeviation {
+  id: string;
+  route_id: string;
+  near_stop_id: string;
+  max_distance_m: number;
+  contributor: string;
+  observed_at: string;
+}
+
+/** A user's flag that a published or pending event is false or harmful. */
+export interface MisuseFlag {
+  id: string;
+  event_id: string;
+  report_ids: string[];
+  reason: "false" | "harmful";
+  flagged_by: string;
+  created_at: string;
+  reviewed_at: string | null;
 }

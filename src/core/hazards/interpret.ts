@@ -1,5 +1,4 @@
 import type { HazardNotice, OfficialObservation } from "@/core/hazards/types";
-import { OFFICIAL_CREDIBILITY, SITE_FACTOR } from "@/core/sensing/policy";
 import type { Evidence } from "@/core/sensing/types";
 import { haversineKm } from "@/core/transit/geo";
 import type { Stop } from "@/core/transit/types";
@@ -41,10 +40,19 @@ export function exceedsThreshold(observation: OfficialObservation): boolean {
   );
 }
 
+function validUntil(observation: OfficialObservation): string {
+  return (
+    observation.valid_until ??
+    new Date(new Date(observation.observed_at).getTime() + SENSOR_VALIDITY_MINS * 60_000).toISOString()
+  );
+}
+
 /**
  * Only a timestamped sensor reading above its threshold becomes evidence of
- * flooding at nearby stops. Advisories and susceptibility maps contextualize
- * reports but are not interchangeable with a current observation.
+ * flooding at nearby stops. Past readings are included (they stop counting
+ * after their validity period) so event history doesn't change as they lapse.
+ * Advisories and susceptibility maps contextualize reports but are not
+ * interchangeable with a current observation.
  */
 export function officialEvidence(
   observations: readonly OfficialObservation[],
@@ -52,7 +60,7 @@ export function officialEvidence(
   now: Date
 ): Evidence[] {
   return observations
-    .filter((observation) => isActive(observation, now) && exceedsThreshold(observation))
+    .filter((observation) => new Date(observation.observed_at) <= now && exceedsThreshold(observation))
     .flatMap((observation) => {
       const reading = observation.reading!;
       const level = reading.value >= reading.threshold * IMPASSABLE_RATIO ? "impassable" : "passable";
@@ -70,8 +78,7 @@ export function officialEvidence(
           details: { flood_level: level },
           observed_at: observation.observed_at,
           submitted_at: observation.observed_at,
-          credibility: OFFICIAL_CREDIBILITY[observation.connection],
-          site_factor: SITE_FACTOR.on_site,
+          valid_until: validUntil(observation),
           official: { source: observation.source, connection: observation.connection },
           replay: observation.replay !== null,
         })

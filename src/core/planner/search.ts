@@ -7,12 +7,14 @@ import {
 } from "@/core/planner/conditions";
 import { edgesFrom, type Edge, type RideEdge, type TransitGraph, type WalkEdge } from "@/core/planner/graph";
 import { MinHeap } from "@/core/planner/heap";
-import type {
-  Itinerary,
-  Leg,
-  PlanOutcome,
-  PlanRequest,
-  RetimeOutcome,
+import {
+  PREFERENCES,
+  type Itinerary,
+  type Leg,
+  type PlanOutcome,
+  type PlanRequest,
+  type Preference,
+  type RetimeOutcome,
 } from "@/core/planner/types";
 import { discountedFareForDistance, fareForDistance } from "@/core/transit/fare";
 import { nextBoarding } from "@/core/transit/service";
@@ -27,6 +29,9 @@ export const MAX_PROXIMITY_WALK_MINS = 20;
 export const TRANSFER_FRICTION_MINS = 3;
 /** Tie-breaker weight so equal primary costs prefer the better secondary. */
 const SECONDARY_WEIGHT = 1e-3;
+
+/** In "fewest transfers", one vehicle outweighs any difference in time. */
+const RIDE_COST = 100_000;
 
 const START = "~start";
 const ON_FOOT = "~walk";
@@ -142,8 +147,8 @@ function labelKey(cursor: Cursor, rides: number, countRides: boolean): string {
  * vehicle is detected by a change of route, so fares are charged once per
  * vehicle. Feasibility rules are explicit: no two walking links in a row,
  * no walking off a vehicle only to re-board it, a cap on generated walking,
- * an optional ride limit, and (for "cheapest") an arrival bound relative to
- * the fastest trip.
+ * an optional ride limit and mode filter, and (for "cheapest" and "fewest
+ * transfers") an arrival bound relative to the fastest trip.
  */
 function search(
   graph: TransitGraph,
@@ -153,10 +158,17 @@ function search(
   const conditions = request.conditions ?? NO_CONDITIONS;
   const countRides = request.maxRides !== undefined;
   const departAt = request.depart.minutes;
-  const priority = (at: number, fare: number, friction: number) =>
-    request.preference === "cheapest"
-      ? fare + (at - departAt) * SECONDARY_WEIGHT
-      : at - departAt + friction + fare * SECONDARY_WEIGHT;
+  const priority = (at: number, fare: number, friction: number, rides: number) => {
+    if (request.preference === "cheapest") return fare + (at - departAt) * SECONDARY_WEIGHT;
+    const time = at - departAt + friction + fare * SECONDARY_WEIGHT;
+    return request.preference === "fewest_transfers" ? rides * RIDE_COST + time : time;
+  };
+  const modes = request.modes ? new Set(request.modes) : null;
+  const routeIds = request.routeIds ? new Set(request.routeIds) : null;
+  const rideable = (edge: RideEdge) =>
+    (!modes || modes.has(edge.mode)) &&
+    (!routeIds || routeIds.has(edge.route_id)) &&
+    (!request.verifiedOnly || graph.routes.get(edge.route_id)?.provenance.status === "verified");
 
   const startCursor: Cursor = { stop: request.origin, mode: START, at: departAt, rideKm: 0 };
   const start: Label = {
@@ -184,6 +196,7 @@ function search(
 
     for (const edge of edgesFrom(graph, current.stop)) {
       if (edge.kind === "walk" && current.mode === ON_FOOT) continue;
+      if (edge.kind === "ride" && !rideable(edge)) continue;
       if (edge.kind === "ride" && current.mode === ON_FOOT && edge.route_id === current.lastRoute) continue;
       const walkAdded = edge.kind === "walk" && edge.source === "proximity" ? edge.minutes : 0;
       if (current.proximityWalk + walkAdded > MAX_PROXIMITY_WALK_MINS) continue;
@@ -205,7 +218,7 @@ function search(
         rides,
         proximityWalk: current.proximityWalk + walkAdded,
         friction,
-        cost: priority(next.at, fare, friction),
+        cost: priority(next.at, fare, friction, rides),
         prev: current,
         step,
       };
@@ -318,7 +331,7 @@ export function planOnGraph(graph: TransitGraph, request: PlanRequest): PlanOutc
   const fastest = search(graph, { ...request, preference: "fastest" }, Infinity);
   if (!fastest) return { status: "no_route" };
   let goal = fastest;
-  if (request.preference === "cheapest") {
+  if (request.preference !== "fastest") {
     const fastestMins = fastest.at - request.depart.minutes;
     const bound = fastest.at + Math.max(60, fastestMins * 0.5);
     goal = search(graph, request, bound) ?? fastest;
@@ -350,4 +363,29 @@ export function retimeOnGraph(
     }
   }
   return { status: "ok", itinerary: assemble(graph, steps, request.depart.minutes) };
+}
+
+export interface PlanOption {
+  itinerary: Itinerary;
+  /** Every ranking this itinerary wins. */
+  best_for: Preference[];
+}
+
+/** The fastest, fewest-transfer, and lowest-fare trips, merged when they are the same. */
+export function planOptionsOnGraph(graph: TransitGraph, request: Omit<PlanRequest, "preference">): PlanOption[] {
+  const options: PlanOption[] = [];
+  for (const preference of PREFERENCES) {
+    const outcome = planOnGraph(graph, { ...request, preference });
+    if (outcome.status !== "ok") return [];
+    const { itinerary } = outcome;
+    const same = options.find(
+      (option) =>
+        Math.round(option.itinerary.total_mins) === Math.round(itinerary.total_mins) &&
+        option.itinerary.fare === itinerary.fare &&
+        option.itinerary.rides === itinerary.rides
+    );
+    if (same) same.best_for.push(preference);
+    else options.push({ itinerary, best_for: [preference] });
+  }
+  return options;
 }

@@ -1,22 +1,35 @@
-import { network, scopeOf, stopInScope } from "@/core/transit/catalog";
+import { datasetVersion, getNetwork, scopeOf, stopInScope } from "@/core/transit/catalog";
 import { buildGraph, edgesFrom, type TransitGraph } from "@/core/planner/graph";
-import { planOnGraph, retimeOnGraph } from "@/core/planner/search";
+import { planOnGraph, planOptionsOnGraph, retimeOnGraph, type PlanOption } from "@/core/planner/search";
 import type { Itinerary, PlanOutcome, PlanRequest, RetimeOutcome } from "@/core/planner/types";
 
 export { compileConditions, NO_CONDITIONS } from "@/core/planner/conditions";
 export type { CompiledConditions, ConditionEffect, EffectTarget } from "@/core/planner/conditions";
 export { endOf } from "@/core/planner/search";
+export type { PlanOption } from "@/core/planner/search";
+export { PREFERENCES } from "@/core/planner/types";
 export type * from "@/core/planner/types";
 
-let defaultGraph: TransitGraph | null = null;
+let cached: { version: string; graph: TransitGraph } | null = null;
 
-/** The graph over the curated dataset within Metro Cebu, built on first use. */
+/** The graph over the active dataset within Metro Cebu, rebuilt when the dataset changes. */
 export function getGraph(): TransitGraph {
-  defaultGraph ??= buildGraph(network, {
-    stop: (stop) => stopInScope(stop.id),
-    route: (route) => scopeOf(route) !== "out",
-  });
-  return defaultGraph;
+  const version = datasetVersion();
+  if (cached?.version !== version) {
+    cached = {
+      version,
+      graph: buildGraph(getNetwork(), {
+        stop: (stop) => stopInScope(stop.id),
+        route: (route) => scopeOf(route) !== "out",
+      }),
+    };
+  }
+  return cached.graph;
+}
+
+/** Fastest, fewest-transfer, and lowest-fare trips for one request. */
+export function planOptions(request: Omit<PlanRequest, "preference">, graph = getGraph()): PlanOption[] {
+  return planOptionsOnGraph(graph, request);
 }
 
 export function planJourney(request: PlanRequest, graph = getGraph()): PlanOutcome {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { getGraph, planJourney } from "@/core/planner";
 import { edgesFrom } from "@/core/planner/graph";
-import { getRoute, scopeOf, stopInScope, stops } from "@/core/transit/catalog";
+import { getRoute, scopeOf, stopInScope, allStops } from "@/core/transit/catalog";
 import { METRO_CEBU_LGUS, inMetroCebu, lguKey } from "@/core/transit/scope";
 
 const at = (municipality: string, lat = 10.3, lng = 123.9) => ({ municipality, lat, lng });
@@ -29,7 +29,7 @@ describe("Metro Cebu scope", () => {
   });
 
   it("keeps every record but scopes the dataset", () => {
-    assert.ok(stops.some((s) => s.id === "argao-terminal"), "records are not deleted");
+    assert.ok(allStops().some((s) => s.id === "argao-terminal"), "records are not deleted");
     assert.ok(!stopInScope("argao-terminal"));
     assert.ok(stopInScope("csbt"));
     assert.equal(scopeOf(getRoute("ceres-argao-csbt")!), "partial");

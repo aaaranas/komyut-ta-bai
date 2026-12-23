@@ -1,9 +1,14 @@
 import { hopMinutes } from "@/core/planner";
 import { checkSegment } from "@/core/sensing/traces";
-import type { SegmentObservation } from "@/core/sensing/types";
-import { getRoute, getStop } from "@/core/transit/catalog";
+import type { RouteDeviation, SegmentObservation } from "@/core/sensing/types";
+import { getRoute, getStop, stopInScope } from "@/core/transit/catalog";
+import { recordConsent, requireConsent } from "@/server/consent";
 import { HttpError, newId } from "@/server/http";
+import { ensurePseudonym } from "@/server/identity";
+import { requireActiveAccount } from "@/server/reports";
+import { invalidateSnapshot } from "@/server/sensing";
 import { store } from "@/server/store";
+import { finite } from "@/server/validation";
 
 const MAX_SEGMENTS = 200;
 const MAX_AGE_MINS = 6 * 60;
@@ -27,6 +32,22 @@ function isSegmentInput(value: unknown): value is SegmentInput {
   );
 }
 
+/** A route deviation found on the phone: the nearest stop and a rounded distance. */
+function parseDeviation(raw: unknown, routeId: string, contributor: string, now: Date): RouteDeviation | null {
+  const given = (raw ?? {}) as Record<string, unknown>;
+  const { near_stop_id: stopId, max_distance_m: distance } = given;
+  if (typeof stopId !== "string" || !getRoute(routeId)?.stop_ids.includes(stopId) || !finite(distance)) return null;
+  if (distance <= 0 || distance > 20_000) return null;
+  return {
+    id: newId("d"),
+    route_id: routeId,
+    near_stop_id: stopId,
+    max_distance_m: Math.round(distance),
+    contributor,
+    observed_at: now.toISOString(),
+  };
+}
+
 /**
  * Accepts stop-to-stop segments derived on the device from a consented
  * ride trace. The server re-checks each one (adjacent hop on this route,
@@ -34,7 +55,7 @@ function isSegmentInput(value: unknown): value is SegmentInput {
  * aggregate; raw GPS fixes are never sent.
  */
 export async function submitTrace(body: Record<string, unknown>, contributor: string) {
-  if (body.consent !== true) throw new HttpError(400, "Ride tracing needs your explicit consent.");
+  const consent = requireConsent(body.consent, "travel_times");
   const route = typeof body.route_id === "string" ? getRoute(body.route_id) : undefined;
   if (!route) throw new HttpError(400, "Unknown route.");
   const raw = Array.isArray(body.segments) ? body.segments.slice(0, MAX_SEGMENTS) : [];
@@ -79,8 +100,14 @@ export async function submitTrace(body: Record<string, unknown>, contributor: st
     });
   }
 
+  const deviation = parseDeviation(body.deviation, route.id, contributor, now);
+
   await store.write((db) => {
+    requireActiveAccount(db, contributor);
+    ensurePseudonym(db, contributor);
+    recordConsent(db, contributor, consent);
     db.segments.push(...accepted);
+    if (deviation) db.deviations.push(deviation);
     db.traces.push({
       id: traceId,
       contributor,
@@ -92,5 +119,44 @@ export async function submitTrace(body: Record<string, unknown>, contributor: st
       rejected_segments: rejected.length,
     });
   });
+  invalidateSnapshot();
   return { trace_id: traceId, accepted: accepted.length, rejected };
+}
+
+/**
+ * Updates the opted-in rider's vehicle position. Only the stop the vehicle is
+ * near is sent, one row per account, dropped after a few minutes.
+ */
+export async function shareRide(body: Record<string, unknown>, contributor: string) {
+  const consent = requireConsent(body.consent, "ride_sharing");
+  const route = typeof body.route_id === "string" ? getRoute(body.route_id) : undefined;
+  const stopId = typeof body.stop_id === "string" ? body.stop_id : "";
+  if (!route?.stop_ids.includes(stopId) || !stopInScope(stopId)) throw new HttpError(400, "That ride does not stop there.");
+  if (route.mode === "ferry") throw new HttpError(400, "Ferries follow a schedule and are not tracked.");
+  const now = new Date().toISOString();
+  await store.write((db) => {
+    requireActiveAccount(db, contributor);
+    ensurePseudonym(db, contributor);
+    recordConsent(db, contributor, consent);
+    const current = db.shared_rides.find((ride) => ride.contributor === contributor);
+    if (current && current.route_id === route.id) {
+      current.stop_id = stopId;
+      current.updated_at = now;
+      return;
+    }
+    // A new ride gets a new public id, so trips can't be linked to each other.
+    db.shared_rides = db.shared_rides.filter((ride) => ride.contributor !== contributor);
+    db.shared_rides.push({ id: newId("v"), contributor, route_id: route.id, stop_id: stopId, updated_at: now });
+  });
+  invalidateSnapshot();
+  return { shared: true };
+}
+
+/** Removes the rider's shared position at once. */
+export async function stopSharing(contributor: string) {
+  await store.write((db) => {
+    db.shared_rides = db.shared_rides.filter((ride) => ride.contributor !== contributor);
+  });
+  invalidateSnapshot();
+  return { shared: false };
 }

@@ -4,12 +4,14 @@
  * `src/data/schema.ts` and converted here by `normalize.ts`.
  */
 
-export type Mode = "bus" | "mybus" | "vhire" | "jeepney" | "mjeepney" | "ferry";
+export const MODES = ["mybus", "cbrt", "mjeepney", "jeepney", "vhire", "bus", "ferry"] as const;
+export type Mode = (typeof MODES)[number];
 
 /** Modes that run on roads, so road and flood conditions apply to them. */
 export const ROAD_MODES: readonly Mode[] = [
   "bus",
   "mybus",
+  "cbrt",
   "vhire",
   "jeepney",
   "mjeepney",
@@ -27,6 +29,7 @@ export interface Stop {
   lng: number;
   municipality: string;
   type: StopType;
+  provenance?: Provenance;
 }
 
 export type Fare =
@@ -68,10 +71,20 @@ export type Service =
   | { kind: "frequency"; windows: ServiceWindow[]; evidence: ServiceEvidence }
   | { kind: "scheduled"; departures: DepartureSet[]; evidence: ServiceEvidence };
 
+/**
+ * 1: government and operator documents. 2: terminal dispatchers, operators, or
+ * cooperatives. 3: community sources, never sufficient alone.
+ */
+export type SourceTier = 1 | 2 | 3;
+
 export interface Provenance {
   status: "verified" | "unverified";
   /** Date the record was field-verified (or imported, when unverified). */
   date: string;
+  source?: string;
+  /** Missing when the tier has not been recorded for this route yet. */
+  tier?: SourceTier;
+  retrieved?: string;
   source_url?: string;
 }
 

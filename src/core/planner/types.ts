@@ -1,8 +1,9 @@
 import type { CompiledConditions } from "@/core/planner/conditions";
 import type { RideEdge, WalkEdge } from "@/core/planner/graph";
-import type { DepartureTime, Route, Stop } from "@/core/transit/types";
+import type { DepartureTime, Mode, Route, Stop } from "@/core/transit/types";
 
-export type Preference = "fastest" | "cheapest";
+export type Preference = "fastest" | "fewest_transfers" | "cheapest";
+export const PREFERENCES: readonly Preference[] = ["fastest", "fewest_transfers", "cheapest"];
 
 export interface PlanRequest {
   origin: string;
@@ -11,6 +12,12 @@ export interface PlanRequest {
   depart: DepartureTime;
   /** Maximum vehicles boarded (1 = direct only); undefined = unlimited. */
   maxRides?: number;
+  /** Only ride these modes; undefined = every mode. Walking is always allowed. */
+  modes?: readonly Mode[];
+  /** Only ride these routes, e.g. the corridor of a validation ride. */
+  routeIds?: readonly string[];
+  /** Leave out routes that have not been field-verified (used by the evaluation). */
+  verifiedOnly?: boolean;
   /** Live overlay; omitted for the baseline (curated data only). */
   conditions?: CompiledConditions;
 }

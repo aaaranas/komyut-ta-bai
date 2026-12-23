@@ -51,7 +51,7 @@ export const SCENARIOS: readonly Scenario[] = [
     description:
       "Three commuters report impassable flooding on the MyBus Route 1 corridor within 15 minutes, a manually entered DOST-ASTI water-level reading crosses its threshold, and one far-away report elsewhere is false.",
     expected:
-      "The Talisay event is published, then becomes blocking once independent sources agree; trips via Talisay City Hall are rerouted or flagged. The SM City Cebu report stays pending.",
+      "The Talisay event is verified, then treated as a closure once independent sources agree; trips via Talisay City Hall are rerouted or flagged. The SM City Cebu report stays pending.",
     steps: [
       { type: "report", offset_mins: -14, actor: "A", category: "flooding", kind: "observation", stop_id: "mybus-talisay-city-hall", route_id: null, details: { flood_level: "impassable" }, distance_to_stop_m: 120, truth: "true" },
       { type: "report", offset_mins: -9, actor: "B", category: "flooding", kind: "observation", stop_id: "mybus-talisay-city-hall", route_id: null, details: { flood_level: "impassable" }, distance_to_stop_m: 80, truth: "true" },
@@ -74,10 +74,10 @@ export const SCENARIOS: readonly Scenario[] = [
     id: "01k-delay",
     title: "Delay on Jeepney 01K at SM City Cebu",
     description: "Two on-site commuters report 01K running about 20 minutes late at SM City Cebu.",
-    expected: "Published as corroborated; 01K trips through SM City Cebu gain about 20 minutes.",
+    expected: "Verified once the second person agrees; 01K trips through SM City Cebu gain up to 20 minutes, scaled by confidence.",
     steps: [
-      { type: "report", offset_mins: -12, actor: "E", category: "delay", kind: "observation", stop_id: "mybus-sm-city-cebu", route_id: "jeep-01k-outbound", details: { delay_mins: 20 }, distance_to_stop_m: 60, truth: "true" },
-      { type: "report", offset_mins: -5, actor: "F", category: "delay", kind: "observation", stop_id: "mybus-sm-city-cebu", route_id: "jeep-01k-outbound", details: { delay_mins: 20 }, distance_to_stop_m: 150, truth: "true" },
+      { type: "report", offset_mins: -6, actor: "E", category: "delay", kind: "observation", stop_id: "mybus-sm-city-cebu", route_id: "jeep-01k-outbound", details: { delay_mins: 20 }, distance_to_stop_m: 60, truth: "true" },
+      { type: "report", offset_mins: -2, actor: "F", category: "delay", kind: "observation", stop_id: "mybus-sm-city-cebu", route_id: "jeep-01k-outbound", details: { delay_mins: 20 }, distance_to_stop_m: 150, truth: "true" },
     ],
   },
   {
@@ -94,7 +94,7 @@ export const SCENARIOS: readonly Scenario[] = [
     id: "naga-conflict",
     title: "Sparse, conflicting road report in Naga",
     description: "One report without location says the highway is closed in Naga; a later on-site commuter says it is clear.",
-    expected: "The closure is never published or used for routing (one report, no location), and the later on-site clearance outweighs it. Its truth cannot be established, so it is labeled unknown rather than false.",
+    expected: "The closure is never verified or used for routing. The two reports disagree and neither side leads by δ, so it stays pending. Its truth cannot be established, so it is labeled unknown rather than false.",
     steps: [
       { type: "report", offset_mins: -40, actor: "I", category: "road_disruption", kind: "observation", stop_id: "naga", route_id: null, details: { road_status: "closed" }, distance_to_stop_m: null, truth: "unknown" },
       { type: "report", offset_mins: -10, actor: "J", category: "road_disruption", kind: "clearance", stop_id: "naga", route_id: null, details: {}, distance_to_stop_m: 50, truth: "unknown" },

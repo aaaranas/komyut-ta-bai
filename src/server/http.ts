@@ -35,9 +35,11 @@ export function json(data: unknown, status = 200): Response {
   return Response.json(data, { status, headers: { "cache-control": "no-store" } });
 }
 
-/** Runs a handler, mapping HttpError to a JSON error response. */
+/** Runs a handler against the active dataset, mapping HttpError to a JSON error response. */
 export async function handle(run: () => Promise<Response>): Promise<Response> {
   try {
+    const { ensureDataset } = await import("@/server/dataset");
+    await ensureDataset();
     return await run();
   } catch (error) {
     if (error instanceof HttpError) return json({ error: error.message }, error.status);
@@ -46,9 +48,13 @@ export async function handle(run: () => Promise<Response>): Promise<Response> {
   }
 }
 
-export async function readBody(request: Request): Promise<Record<string, unknown>> {
+/** Reads a JSON object body, refusing anything larger than `maxBytes`. */
+export async function readBody(request: Request, maxBytes = 64 * 1024): Promise<Record<string, unknown>> {
+  if (Number(request.headers.get("content-length") ?? 0) > maxBytes) throw new HttpError(413, "That is too large to send.");
+  const text = await request.text();
+  if (Buffer.byteLength(text) > maxBytes) throw new HttpError(413, "That is too large to send.");
   try {
-    const body = await request.json();
+    const body = JSON.parse(text);
     if (body && typeof body === "object" && !Array.isArray(body)) return body;
   } catch {
     // fall through
@@ -63,10 +69,16 @@ export function deviceContributor(request: Request): string {
   return contributor;
 }
 
-/** Fallback research console gate when sign-in is off: the shared KOMYUT_LAB_KEY, if set. */
+/**
+ * Fallback console gate when sign-in is off: the shared KOMYUT_LAB_KEY. In
+ * production the console stays closed until a key (or sign-in) is set up.
+ */
 export function requireLabKey(request: Request): void {
   const expected = process.env.KOMYUT_LAB_KEY;
-  if (!expected) return;
+  if (!expected) {
+    if (process.env.NODE_ENV !== "production") return;
+    throw new HttpError(403, "The console is closed: set up Google sign-in or KOMYUT_LAB_KEY on the server.");
+  }
   const given = request.headers.get(LAB_KEY_HEADER) ?? "";
   const a = Buffer.from(given);
   const b = Buffer.from(expected);

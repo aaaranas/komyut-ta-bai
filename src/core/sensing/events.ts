@@ -1,12 +1,5 @@
-import {
-  BLOCKING_HOLD_MAX_MINS,
-  CATEGORY_POLICY,
-  KIND_WEIGHT,
-  ON_SITE_RADIUS_M,
-  SITE_FACTOR,
-  THRESHOLDS,
-} from "@/core/sensing/policy";
-import { NEW_CONTRIBUTOR } from "@/core/sensing/reputation";
+import { BLOCKING_HOLD_MAX_MINS, CATEGORY_POLICY, DEFAULT_PARAMS, type SensingParams } from "@/core/sensing/policy";
+import { NEW_CONTRIBUTOR, updateReputation } from "@/core/sensing/reputation";
 import type {
   Evidence,
   EventStatus,
@@ -14,35 +7,42 @@ import type {
   Report,
   ReportCategory,
   ReportDetails,
+  ReportOutcome,
   Reputation,
   TransitEvent,
 } from "@/core/sensing/types";
 
 const MINUTE = 60_000;
-
 const time = (iso: string) => new Date(iso).getTime();
+const iso = (ms: number) => new Date(ms).toISOString();
 
-/** Noisy-OR: independent pieces of evidence combine without exceeding 1. */
+/** Equation 3's product: independent evidence combines without exceeding 1. */
 export function combine(weights: readonly number[]): number {
   return 1 - weights.reduce((remaining, weight) => remaining * (1 - weight), 1);
 }
 
-/** Exponential time decay with a hard cut-off at the category's maximum age. */
-export function decay(ageMins: number, halfLifeMins: number, maxAgeMins: number): number {
-  if (ageMins < 0 || ageMins > maxAgeMins) return 0;
-  return 0.5 ** (ageMins / halfLifeMins);
+/** e^(−Δt/τ); evidence from the future counts for nothing. */
+export function decay(ageMins: number, tauMins: number): number {
+  return ageMins < 0 ? 0 : Math.exp(-ageMins / tauMins);
 }
 
-export function siteFactor(distanceToStopM: number | null): number {
-  if (distanceToStopM === null) return SITE_FACTOR.unknown;
-  return distanceToStopM <= ON_SITE_RADIUS_M ? SITE_FACTOR.on_site : SITE_FACTOR.far;
+export type Side = "support" | "clear" | "unresolved";
+
+/**
+ * Conflict rule (Section 3.4.4): the side whose summed support leads by at
+ * least δ is taken as the current state; otherwise the event stays pending.
+ */
+export function resolveConflict(support: number, opposition: number, margin: number): Side {
+  if (opposition === 0) return "support";
+  if (support === 0) return "clear";
+  // The small tolerance keeps an exact δ lead from failing on float rounding.
+  if (support - opposition >= margin - 1e-9) return "support";
+  if (opposition - support >= margin - 1e-9) return "clear";
+  return "unresolved";
 }
 
-/** Commuter reports as scoring evidence, weighted by contributor reputation. */
-export function reportEvidence(
-  reports: readonly Report[],
-  reputations: ReadonlyMap<string, Reputation>
-): Evidence[] {
+/** Commuter reports as scoring evidence. Withdrawn reports never count. */
+export function reportEvidence(reports: readonly Report[]): Evidence[] {
   return reports
     .filter((report) => report.withdrawn_at === null)
     .map((report) => ({
@@ -56,290 +56,350 @@ export function reportEvidence(
       details: report.details,
       observed_at: report.observed_at,
       submitted_at: report.submitted_at,
-      credibility: (reputations.get(report.contributor) ?? NEW_CONTRIBUTOR).score,
-      site_factor: siteFactor(report.distance_to_stop_m),
       replay: report.replay !== null,
     }));
 }
 
 /**
- * Reports are matched by category, location, and (for vehicle-specific
- * categories) service, then by time: evidence further apart than the
- * category's match window starts a new event. A delayed vehicle and a
- * normally moving one on the same corridor are not merged.
+ * Reports match by category, location, and (for vehicle-specific categories)
+ * service. Routes are stored per direction, so the service carries direction:
+ * a delayed vehicle and a normally moving one are never merged.
  */
 function matchKey(evidence: Evidence): string {
   const policy = CATEGORY_POLICY[evidence.category];
   return `${evidence.category}|${evidence.stop_id}|${policy.requires_route ? evidence.route_id : "*"}`;
 }
 
+/** Groups by match key and time window only; used by the count-only comparison rule. */
 export function cluster(evidence: readonly Evidence[]): Evidence[][] {
-  const sorted = [...evidence].sort((a, b) => time(a.observed_at) - time(b.observed_at));
-  const open = new Map<string, { items: Evidence[]; lastSupport: number }>();
+  const open = new Map<string, { items: Evidence[]; last: number }>();
   const clusters: Evidence[][] = [];
-  for (const item of sorted) {
+  for (const item of [...evidence].sort((a, b) => time(a.observed_at) - time(b.observed_at))) {
     const key = matchKey(item);
-    const policy = CATEGORY_POLICY[item.category];
-    const current = open.get(key);
     const observed = time(item.observed_at);
-    if (item.kind === "clearance") {
-      // A clearance only speaks to a condition that was already reported.
-      if (current && observed - current.lastSupport <= BLOCKING_HOLD_MAX_MINS * MINUTE) {
-        current.items.push(item);
-      }
-      continue;
-    }
-    if (current && observed - current.lastSupport <= policy.match_window_mins * MINUTE) {
+    const current = open.get(key);
+    if (current && observed - current.last <= CATEGORY_POLICY[item.category].match_window_mins * MINUTE) {
       current.items.push(item);
-      current.lastSupport = observed;
-      continue;
+      if (item.kind !== "clearance") current.last = observed;
+    } else if (item.kind !== "clearance") {
+      const next = { items: [item], last: observed };
+      open.set(key, next);
+      clusters.push(next.items);
     }
-    const next = { items: [item], lastSupport: observed };
-    open.set(key, next);
-    clusters.push(next.items);
   }
   return clusters;
 }
 
-interface Score {
-  support: number;
-  counter: number;
-  confidence: number;
-  independent: number;
-  official: number;
-  confirmations: number;
-  details: ReportDetails;
-  blockingCandidate: boolean;
-  blocking: boolean;
-  weights: EvidenceWeight[];
-  supportItems: Evidence[];
-  hasClearance: boolean;
+/** Evidence with the reputation its contributor had when it arrived. */
+interface Weighted {
+  evidence: Evidence;
+  reputation: number;
 }
 
-/**
- * Keeps one support item and one clearance per independent source (the most
- * recent of each), so repeat submissions from one pseudonym, or several
- * stations derived from one advisory, never count twice. A source's own
- * later clearance retracts its earlier observation.
- */
-function dedupe(items: readonly Evidence[]): { support: Evidence[]; clearance: Evidence[] } {
-  const latestSupport = new Map<string, Evidence>();
-  const latestClearance = new Map<string, Evidence>();
+interface Candidate {
+  id: string;
+  key: string;
+  category: ReportCategory;
+  items: Weighted[];
+  publishedAt: number | null;
+  /** Two or more distinct sources had supported it while published. */
+  corroborated: boolean;
+  /** Highest confidence at which it disabled its edges; 0 if it never did. */
+  peakBlocking: number;
+  closeAt: number;
+}
+
+interface Score {
+  support: Weighted[];
+  opposing: Weighted[];
+  supportSum: number;
+  opposingSum: number;
+  confidence: number;
+  side: Side;
+  details: ReportDetails;
+  impassable: boolean;
+}
+
+function weightAt({ evidence, reputation }: Weighted, at: number, params: SensingParams): number {
+  if (evidence.valid_until && at > time(evidence.valid_until)) return 0;
+  const tau = CATEGORY_POLICY[evidence.category].tau_mins * params.tau_scale;
+  return reputation * decay((at - time(evidence.observed_at)) / MINUTE, tau);
+}
+
+/** Each source counts once per event, with its latest statement; a later "cleared" replaces its own report. */
+function latestPerSource(items: readonly Weighted[]): Weighted[] {
+  const latest = new Map<string, Weighted>();
   for (const item of items) {
-    const target = item.kind === "clearance" ? latestClearance : latestSupport;
-    const existing = target.get(item.source_key);
-    if (!existing || time(item.observed_at) >= time(existing.observed_at)) {
-      target.set(item.source_key, item);
+    const existing = latest.get(item.evidence.source_key);
+    if (!existing || time(item.evidence.observed_at) >= time(existing.evidence.observed_at)) {
+      latest.set(item.evidence.source_key, item);
     }
   }
-  for (const [source, clearance] of latestClearance) {
-    const support = latestSupport.get(source);
-    if (!support) continue;
-    if (time(clearance.observed_at) > time(support.observed_at)) latestSupport.delete(source);
-    else latestClearance.delete(source);
-  }
-  return { support: [...latestSupport.values()], clearance: [...latestClearance.values()] };
+  return [...latest.values()];
 }
 
-function median(values: number[]): number | undefined {
-  if (values.length === 0) return undefined;
+function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-/** Severity agreed by the weighted majority of supporting evidence. */
-function aggregateDetails(items: Evidence[], weightOf: (item: Evidence) => number): ReportDetails {
-  const share = (predicate: (item: Evidence) => boolean) => {
-    const total = items.reduce((sum, item) => sum + weightOf(item), 0);
-    const matching = items.filter(predicate).reduce((sum, item) => sum + weightOf(item), 0);
-    return total > 0 ? matching / total : 0;
-  };
+/** Severity agreed by at least half of the supporting weight. */
+function aggregateDetails(items: readonly Weighted[], at: number, params: SensingParams): ReportDetails {
+  const weights = items.map((item) => weightAt(item, at, params));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const share = (matches: (details: ReportDetails) => boolean) =>
+    total > 0
+      ? items.reduce((sum, item, i) => sum + (matches(item.evidence.details) ? weights[i] : 0), 0) / total
+      : 0;
   const details: ReportDetails = {};
-  const delays = items.map((item) => item.details.delay_mins).filter((m): m is number => m !== undefined);
+  const delays = items.flatMap(({ evidence }) => evidence.details.delay_mins ?? []);
   if (delays.length > 0) details.delay_mins = median(delays);
-  if (items.some((item) => item.details.flood_level)) {
-    details.flood_level = share((item) => item.details.flood_level === "impassable") >= 0.5 ? "impassable" : "passable";
+  if (items.some(({ evidence }) => evidence.details.flood_level)) {
+    details.flood_level = share((d) => d.flood_level === "impassable") >= 0.5 ? "impassable" : "passable";
   }
-  if (items.some((item) => item.details.road_status)) {
-    details.road_status = share((item) => item.details.road_status === "closed") >= 0.5 ? "closed" : "slow";
+  if (items.some(({ evidence }) => evidence.details.road_status)) {
+    details.road_status = share((d) => d.road_status === "closed") >= 0.5 ? "closed" : "slow";
   }
   return details;
 }
 
-function score(items: readonly Evidence[], at: number): Score {
-  const visible = items.filter(
-    (item) => time(item.submitted_at) <= at && time(item.observed_at) <= at
-  );
-  const { support, clearance } = dedupe(visible);
-  const weigh = (item: Evidence): EvidenceWeight => {
-    const policy = CATEGORY_POLICY[item.category];
-    const ageMins = (at - time(item.observed_at)) / MINUTE;
-    const weight =
-      item.credibility *
-      KIND_WEIGHT[item.kind] *
-      item.site_factor *
-      decay(ageMins, policy.half_life_mins, policy.max_age_mins);
-    return {
-      evidence_id: item.id,
-      origin: item.origin,
-      kind: item.kind,
-      age_mins: ageMins,
-      weight,
-      site_factor: item.site_factor,
-      official_source: item.official?.source,
-      official_connection: item.official?.connection,
-    };
-  };
-  const supportWeights = support.map(weigh);
-  const clearanceWeights = clearance.map(weigh);
-  const weightById = new Map(supportWeights.map((w) => [w.evidence_id, w.weight]));
-  const live = support.filter((item) => (weightById.get(item.id) ?? 0) > 0);
-
-  const supportValue = combine(supportWeights.map((w) => w.weight));
-  const counter = combine(clearanceWeights.map((w) => w.weight));
-  const confidence = supportValue * (1 - counter);
-  const details = aggregateDetails(live, (item) => weightById.get(item.id) ?? 0);
-  const independent = live.length;
-  const official = live.filter((item) => item.origin === "official").length;
-  const category = items[0].category;
-  const blockingCandidate =
-    (category === "flooding" && details.flood_level === "impassable") ||
-    (category === "road_disruption" && details.road_status === "closed");
-  const blocking =
-    blockingCandidate &&
-    confidence >= THRESHOLDS.blocking &&
-    independent >= THRESHOLDS.blocking_min_independent_sources;
-
+function score(items: readonly Weighted[], at: number, params: SensingParams): Score {
+  const latest = latestPerSource(items);
+  const support = latest.filter(({ evidence }) => evidence.kind !== "clearance");
+  const opposing = latest.filter(({ evidence }) => evidence.kind === "clearance");
+  const supportWeights = support.map((item) => weightAt(item, at, params));
+  const opposingWeights = opposing.map((item) => weightAt(item, at, params));
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  const supportSum = sum(supportWeights);
+  const opposingSum = sum(opposingWeights);
+  const details = aggregateDetails(support, at, params);
   return {
-    support: supportValue,
-    counter,
-    confidence,
-    independent,
-    official,
-    confirmations: live.filter((item) => item.kind === "confirmation").length,
+    support,
+    opposing,
+    supportSum,
+    opposingSum,
+    confidence: combine(supportWeights),
+    side: support.length === 0 ? "clear" : resolveConflict(supportSum, opposingSum, params.margin),
     details,
-    blockingCandidate,
-    blocking,
-    weights: [...supportWeights, ...clearanceWeights],
-    supportItems: support,
-    hasClearance: clearanceWeights.some((w) => w.weight > 0),
+    impassable: details.flood_level === "impassable" || details.road_status === "closed",
   };
 }
 
-/**
- * Status from confidence with hysteresis: an unpublished event needs θ_pub,
- * while a published one stays up until it drops below θ_exp.
- */
-function tierOf(confidence: number, published: boolean): EventStatus {
-  if (confidence >= THRESHOLDS.corroborated) return "corroborated";
-  if (confidence >= (published ? THRESHOLDS.expire : THRESHOLDS.publish)) return "uncertain";
-  return published ? "expired" : "pending";
-}
-
-function isCleared(s: Score): boolean {
-  return s.counter >= THRESHOLDS.clearance && s.counter > s.support;
-}
-
-/** First minute (stepping forward) when a published event would drop below θ_exp. */
-function fadeTime(items: readonly Evidence[], from: number): number {
-  const maxAge = CATEGORY_POLICY[items[0].category].max_age_mins;
-  for (let step = 5; step <= maxAge + 5; step += 5) {
-    const at = from + step * MINUTE;
-    if (score(items, at).confidence < THRESHOLDS.expire) return at;
+/** First moment after `from` when confidence drops below θ_exp (confidence only falls between reports). */
+function fadeTime(items: readonly Weighted[], from: number, params: SensingParams): number {
+  if (score(items, from, params).confidence < params.expire) return from;
+  let low = from;
+  let high = from + 10 * CATEGORY_POLICY[items[0].evidence.category].tau_mins * params.tau_scale * MINUTE;
+  while (high - low > 1000) {
+    const mid = (low + high) / 2;
+    if (score(items, mid, params).confidence < params.expire) high = mid;
+    else low = mid;
   }
-  return from + maxAge * MINUTE;
+  return high;
 }
 
-/** A held event keeps the blocking severity it was confirmed with. */
+const isHeld = (candidate: Candidate) =>
+  CATEGORY_POLICY[candidate.category].clearance_required && candidate.peakBlocking > 0;
+
+/** Updates a candidate after new evidence arrives at `at`. */
+function advance(candidate: Candidate, at: number, params: SensingParams): Score {
+  const s = score(candidate.items, at, params);
+  if (s.side === "clear") {
+    candidate.closeAt = at;
+    return s;
+  }
+  if (s.side === "support" && s.confidence >= params.publish) candidate.publishedAt ??= at;
+  if (candidate.publishedAt !== null && s.side === "support" && s.support.length >= 2) candidate.corroborated = true;
+  if (candidate.publishedAt !== null && s.side === "support" && s.impassable && s.confidence >= params.block) {
+    candidate.peakBlocking = Math.max(candidate.peakBlocking, s.confidence);
+  }
+  const lastObserved = Math.max(...candidate.items.map(({ evidence }) => time(evidence.observed_at)));
+  candidate.closeAt = isHeld(candidate)
+    ? lastObserved + BLOCKING_HOLD_MAX_MINS * MINUTE
+    : candidate.publishedAt !== null
+      ? fadeTime(candidate.items, at, params)
+      : Math.max(at, lastObserved + CATEGORY_POLICY[candidate.category].match_window_mins * MINUTE);
+  return s;
+}
+
+/**
+ * Judges contributors when an event closes. A report is accurate when its side
+ * matches the outcome, established by corroboration from distinct sources, a
+ * matching official reading, or the conflict rule. An uncorroborated report is
+ * not evidence of a false one, so it changes nothing.
+ */
+function outcomesOf(candidate: Candidate, params: SensingParams): Omit<ReportOutcome, "at">[] {
+  const s = score(candidate.items, candidate.closeAt, params);
+  const window = CATEGORY_POLICY[candidate.category].conflict_window_mins * MINUTE;
+  const contradicted = (item: Weighted, others: readonly Weighted[]) =>
+    others.some(
+      (other) => Math.abs(time(other.evidence.observed_at) - time(item.evidence.observed_at)) <= window
+    );
+  const outcomes: Omit<ReportOutcome, "at">[] = [];
+  const judge = (item: Weighted, accurate: boolean) => {
+    if (item.evidence.origin !== "commuter") return;
+    outcomes.push({ event_id: candidate.id, contributor: item.evidence.source_key, accurate });
+  };
+  const conflict = s.support.length > 0 && s.opposing.length > 0;
+  if (s.side === "clear") {
+    if (!conflict) return outcomes; // reporters cleared their own event
+    for (const item of s.opposing) judge(item, true);
+    for (const item of s.support) {
+      if (contradicted(item, s.opposing)) judge(item, false);
+      else if (candidate.corroborated) judge(item, true); // it was there, then it cleared
+    }
+  } else if (s.side === "support") {
+    if (candidate.corroborated || (conflict && candidate.publishedAt !== null)) {
+      for (const item of s.support) judge(item, true);
+      for (const item of s.opposing) if (contradicted(item, s.support)) judge(item, false);
+    }
+  }
+  return outcomes;
+}
+
+/** A held closure keeps the severity it was confirmed with. */
 function heldDetails(category: ReportCategory, details: ReportDetails): ReportDetails {
-  return category === "flooding"
-    ? { ...details, flood_level: "impassable" }
-    : { ...details, road_status: "closed" };
+  return category === "flooding" ? { ...details, flood_level: "impassable" } : { ...details, road_status: "closed" };
 }
 
-function evaluateCluster(items: Evidence[], now: Date): TransitEvent {
-  const nowMs = now.getTime();
-  const category = items[0].category;
-  const policy = CATEGORY_POLICY[category];
-  const arrivals = [...new Set(items.map((item) => time(item.submitted_at)))]
-    .filter((at) => at <= nowMs)
-    .sort((a, b) => a - b);
-
-  // Replay arrivals to find when the event was first published and whether
-  // it ever met the bar for disabling a segment.
-  let publishedAt: number | null = null;
-  let peakBlockingConfidence = 0;
-  for (const at of arrivals) {
-    const s = score(items, at);
-    if (publishedAt === null && !isCleared(s) && s.confidence >= THRESHOLDS.publish) publishedAt = at;
-    if (s.blocking) peakBlockingConfidence = Math.max(peakBlockingConfidence, s.confidence);
-  }
-
-  const current = score(items, nowMs);
-  const support = current.supportItems;
-  const lastSupport = Math.max(...support.map((item) => time(item.observed_at)), 0);
-  const held =
-    policy.clearance_required &&
-    peakBlockingConfidence > 0 &&
-    !current.blocking &&
-    !current.hasClearance &&
-    nowMs - lastSupport <= BLOCKING_HOLD_MAX_MINS * MINUTE;
-
+function describe(candidate: Candidate, now: number, params: SensingParams): TransitEvent {
+  const closed = candidate.closeAt <= now;
+  const at = closed ? candidate.closeAt : now;
+  const s = score(candidate.items, at, params);
+  const held = isHeld(candidate) && s.side === "support";
   let status: EventStatus;
-  let confidence = current.confidence;
-  if (isCleared(current)) status = "cleared";
-  else if (held) {
-    status = "corroborated";
-    confidence = peakBlockingConfidence;
-  } else if (current.support === 0) status = "expired";
-  else status = tierOf(current.confidence, publishedAt !== null);
+  if (closed) status = s.side === "clear" ? "cleared" : "expired";
+  else status = candidate.publishedAt !== null && s.side === "support" ? "published" : "pending";
 
-  const blocking = status === "corroborated" && (current.blocking || held);
-  const active = status === "uncertain" || status === "corroborated";
-  const expiresAt =
-    !active ? null
-    : blocking && policy.clearance_required ? lastSupport + BLOCKING_HOLD_MAX_MINS * MINUTE
-    : fadeTime(items, nowMs);
-
-  const observedTimes = items.map((item) => time(item.observed_at));
-  const submittedTimes = items.map((item) => time(item.submitted_at));
-  const first = items[0];
+  const evidence = candidate.items.map((item) => item.evidence);
+  const observed = evidence.map((item) => time(item.observed_at));
+  const official = s.support.filter((item) => item.evidence.origin === "official");
+  const weigh = (item: Weighted): EvidenceWeight => ({
+    evidence_id: item.evidence.id,
+    origin: item.evidence.origin,
+    kind: item.evidence.kind,
+    age_mins: (at - time(item.evidence.observed_at)) / MINUTE,
+    reputation: item.reputation,
+    weight: weightAt(item, at, params),
+  });
   return {
-    id: `ev-${first.id}`,
-    category,
-    stop_id: first.stop_id,
-    route_id: policy.requires_route ? first.route_id : null,
+    id: candidate.id,
+    category: candidate.category,
+    stop_id: evidence[0].stop_id,
+    route_id: CATEGORY_POLICY[candidate.category].requires_route ? evidence[0].route_id : null,
     status,
-    confidence,
-    support: current.support,
-    counter: current.counter,
-    blocking,
-    details: held ? heldDetails(category, current.details) : current.details,
-    independent_sources: current.independent,
-    official_sources: current.official,
-    confirmations: current.confirmations,
-    first_observed_at: new Date(Math.min(...observedTimes)).toISOString(),
-    last_observed_at: new Date(Math.max(...observedTimes)).toISOString(),
-    first_submitted_at: new Date(Math.min(...submittedTimes)).toISOString(),
-    published_at: publishedAt === null ? null : new Date(publishedAt).toISOString(),
-    expires_at: expiresAt === null ? null : new Date(expiresAt).toISOString(),
-    evidence_ids: items.map((item) => item.id),
-    weights: current.weights,
-    replay: items.some((item) => item.replay),
+    confidence: held ? Math.max(candidate.peakBlocking, s.confidence) : s.confidence,
+    support: s.supportSum,
+    opposition: s.opposingSum,
+    contested: !closed && s.side === "unresolved",
+    blocking: status === "published" && (held || (s.impassable && s.confidence >= params.block)),
+    details: held ? heldDetails(candidate.category, s.details) : s.details,
+    independent_sources: s.support.length,
+    official_sources: official.length,
+    confirmations: s.support.filter((item) => item.evidence.kind === "confirmation").length,
+    opposing_sources: s.opposing.length,
+    official: official[0]?.evidence.official ?? null,
+    first_observed_at: iso(Math.min(...observed)),
+    last_observed_at: iso(Math.max(...observed)),
+    first_submitted_at: iso(Math.min(...evidence.map((item) => time(item.submitted_at)))),
+    published_at: candidate.publishedAt === null ? null : iso(candidate.publishedAt),
+    expires_at: closed ? null : iso(candidate.closeAt),
+    closed_at: closed ? iso(candidate.closeAt) : null,
+    evidence_ids: evidence.map((item) => item.id),
+    weights: [...s.support, ...s.opposing].map(weigh),
+    replay: evidence.some((item) => item.replay),
   };
 }
 
-/**
- * Derives events from all evidence as of `now`. Deterministic and pure, so
- * the same function serves the live feed, controlled replays, and the
- * evaluation of verification quality.
- */
-export function deriveEvents(evidence: readonly Evidence[], now: Date): TransitEvent[] {
-  const visible = evidence.filter((item) => time(item.submitted_at) <= now.getTime());
-  return cluster(visible).map((items) => evaluateCluster(items, now));
+export interface PipelineOptions {
+  params?: SensingParams;
+  /** Starting reputations, e.g. after a warm-up phase. */
+  initial?: ReadonlyMap<string, Reputation>;
+  /** Hold reputations at their starting values (the labeled-report test). */
+  freeze?: boolean;
 }
 
-export function isActiveEvent(event: TransitEvent): boolean {
-  return event.status === "uncertain" || event.status === "corroborated";
+export interface PipelineResult {
+  events: TransitEvent[];
+  reputations: Map<string, Reputation>;
+  outcomes: ReportOutcome[];
 }
+
+/**
+ * The verification procedure of Section 3.4.3, replayed over the evidence log
+ * up to `now`. Reports are taken in arrival order; each is weighted by the
+ * reputation its contributor had on arrival, and reputations change only when
+ * an event closes, in one pass. Deterministic and pure, so the same function
+ * serves the live feed, replays, and the evaluation.
+ */
+export function runPipeline(evidence: readonly Evidence[], now: Date, options: PipelineOptions = {}): PipelineResult {
+  const params = options.params ?? DEFAULT_PARAMS;
+  const nowMs = now.getTime();
+  const reputations = new Map(options.initial ?? []);
+  const outcomes: ReportOutcome[] = [];
+  const open = new Map<string, Candidate>();
+  const all: Candidate[] = [];
+
+  const settle = (until: number) => {
+    const closing = [...open.values()].filter((c) => c.closeAt <= until).sort((a, b) => a.closeAt - b.closeAt);
+    for (const candidate of closing) {
+      open.delete(candidate.key);
+      if (options.freeze) continue;
+      for (const outcome of outcomesOf(candidate, params)) {
+        const current = reputations.get(outcome.contributor) ?? NEW_CONTRIBUTOR;
+        reputations.set(outcome.contributor, updateReputation(current, outcome.accurate, params.forgetting));
+        outcomes.push({ ...outcome, at: iso(candidate.closeAt) });
+      }
+    }
+  };
+
+  const arrivals = evidence
+    .filter((item) => time(item.submitted_at) <= nowMs && time(item.observed_at) <= nowMs)
+    .sort((a, b) => time(a.submitted_at) - time(b.submitted_at) || a.id.localeCompare(b.id));
+
+  for (const item of arrivals) {
+    const at = time(item.submitted_at);
+    // Events that closed before this arrival, including one cleared a moment ago.
+    settle(at - 1);
+    const key = matchKey(item);
+    const reputation =
+      item.origin === "official"
+        ? params.official_reputation
+        : (reputations.get(item.source_key) ?? NEW_CONTRIBUTOR).score;
+    let candidate = open.get(key);
+    if (candidate && candidate.closeAt <= at && candidate.items.some((i) => i.evidence.kind === "clearance")) {
+      settle(at);
+      candidate = undefined;
+    }
+    if (!candidate) {
+      // A clearance only speaks to a condition someone has reported.
+      if (item.kind === "clearance") continue;
+      candidate = {
+        id: `ev-${item.id}`,
+        key,
+        category: item.category,
+        items: [],
+        publishedAt: null,
+        corroborated: false,
+        peakBlocking: 0,
+        closeAt: Infinity,
+      };
+      open.set(key, candidate);
+      all.push(candidate);
+    }
+    candidate.items.push({ evidence: item, reputation });
+    advance(candidate, at, params);
+  }
+  settle(nowMs);
+
+  return { events: all.map((candidate) => describe(candidate, nowMs, params)), reputations, outcomes };
+}
+
+/** Events only, for callers that don't need reputations. */
+export function deriveEvents(evidence: readonly Evidence[], now: Date, options: PipelineOptions = {}): TransitEvent[] {
+  return runPipeline(evidence, now, options).events;
+}
+
+export const isPublished = (event: TransitEvent) => event.status === "published";
+export const isPending = (event: TransitEvent) => event.status === "pending";

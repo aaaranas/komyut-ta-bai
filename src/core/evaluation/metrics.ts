@@ -198,6 +198,11 @@ export interface FieldValidation {
   observed_mins: number;
   baseline_mins: number | null;
   enriched_mins: number | null;
+  /** The corridor's route, when the ride was on one vehicle. */
+  route_id?: string;
+  /** Hops on the enriched trip, and how many used an observed median instead of the baseline. */
+  segments_total?: number;
+  segments_replaced?: number;
   recorded_at: string;
   note?: string;
 }
@@ -205,8 +210,12 @@ export interface FieldValidation {
 export interface AccuracyStats {
   condition: FieldValidation["condition"] | "all";
   rides: number;
-  /** Wilcoxon signed-rank test on paired absolute errors (baseline vs enriched). */
+  /** Wilcoxon signed-rank test on paired absolute errors (baseline vs enriched); `n` counts nonzero pairs. */
   wilcoxon: WilcoxonResult;
+  /** Median of (baseline error − enriched error), in minutes; positive favours the enriched estimate. */
+  median_difference: number | null;
+  /** Share of trip segments whose baseline time was replaced by an observed median. */
+  replaced_share: number | null;
   baseline_mae: number | null;
   enriched_mae: number | null;
   baseline_mape: number | null;
@@ -234,13 +243,19 @@ export function estimateAccuracy(validations: readonly FieldValidation[]): Accur
     const baseline = errors(group, (v) => v.baseline_mins);
     const enriched = errors(group, (v) => v.enriched_mins);
     const paired = group.filter((v) => v.baseline_mins !== null && v.enriched_mins !== null);
+    const baselineErrors = paired.map((v) => Math.abs(v.baseline_mins! - v.observed_mins));
+    const enrichedErrors = paired.map((v) => Math.abs(v.enriched_mins! - v.observed_mins));
+    const segments = group.reduce((sum, v) => sum + (v.segments_total ?? 0), 0);
     return {
       condition,
       rides: group.length,
-      wilcoxon: wilcoxonSignedRank(
-        paired.map((v) => Math.abs(v.baseline_mins! - v.observed_mins)),
-        paired.map((v) => Math.abs(v.enriched_mins! - v.observed_mins))
+      wilcoxon: wilcoxonSignedRank(baselineErrors, enrichedErrors),
+      median_difference: quantile(
+        baselineErrors.map((error, i) => error - enrichedErrors[i]).sort((a, b) => a - b),
+        0.5
       ),
+      replaced_share:
+        segments === 0 ? null : group.reduce((sum, v) => sum + (v.segments_replaced ?? 0), 0) / segments,
       baseline_mae: baseline.mae,
       enriched_mae: enriched.mae,
       baseline_mape: baseline.mape,

@@ -27,7 +27,7 @@ export function describeFare(fare: Fare): string {
     if (fare.amount === 0) return "Free ride";
     const discount =
       fare.discounted_amount !== undefined
-        ? ` · ${formatPeso(fare.discounted_amount)} discounted`
+        ? `, ${formatPeso(fare.discounted_amount)} discounted`
         : "";
     return `${formatPeso(fare.amount)} flat${discount}`;
   }
