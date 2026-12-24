@@ -84,7 +84,7 @@ export default function LiveMap() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="relative min-h-80 flex-1 overflow-hidden rounded-lg border">
+      <div className="relative min-h-[26rem] flex-1 overflow-hidden rounded-xl border-[1.5px] border-foreground">
         <div className="absolute inset-0">
           <LiveMapCanvas lines={lines} stops={stops} markers={markers} hidden={hidden} onTraffic={setTraffic} />
         </div>

@@ -83,7 +83,7 @@ export function ConfidenceBar({ value, className }: { value: number; className?:
       title="Confidence score, not a calibrated probability"
     >
       <span className="h-1 w-10 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-        <span className="block h-full bg-foreground" style={{ width: `${percent}%` }} />
+        <span className="block h-full origin-left bg-foreground transition-[width] duration-700" style={{ width: `${percent}%` }} />
       </span>
       {percent}%
     </span>

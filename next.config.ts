@@ -54,5 +54,13 @@ export default withSerwist({
   swDest: "public/sw.js",
   cacheOnNavigation: true,
   reloadOnOnline: true,
+  // The street scene is decoration, so it never costs anyone data up front.
+  exclude: [
+    /street-scene/,
+    ({ asset }) => asset.name.endsWith(".js") && asset.source.source().includes("THREE."),
+    /\.map$/,
+    /^manifest.*\.js$/,
+  ],
+  globPublicPatterns: ["*.png", "manifest.json"],
   disable: process.env.NODE_ENV !== "production",
 })(nextConfig);

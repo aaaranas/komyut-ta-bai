@@ -11,6 +11,7 @@ import { useMapTheme } from "@/hooks/useMapTheme";
 import { casingColor, DEFAULT_BASEMAP_ID, basemapStyle } from "@/lib/basemaps";
 import { dotMarker, endpointMarker } from "@/lib/map-markers";
 import { CATEGORY_CONFIG, MODE_CONFIG } from "@/lib/presentation";
+import { partialLine } from "@/lib/partial-line";
 import { cn } from "@/lib/utils";
 
 function popupHtml(title: string, subtitle: string): string {
@@ -18,6 +19,8 @@ function popupHtml(title: string, subtitle: string): string {
     text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   return `<strong>${escape(title)}</strong><br/><span class="map-popup-sub">${escape(subtitle)}</span>`;
 }
+
+const DRAW_MS = 1300;
 
 /** Each leg drawn through the stops it actually visits, plus events on the trip. */
 export default function JourneyMap({
@@ -55,15 +58,18 @@ export default function JourneyMap({
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     const bounds = new maplibregl.LngLatBounds();
     const markers: maplibregl.Marker[] = [];
+    let frame = 0;
 
     map.on("load", () => {
+      const paths: [number, number][][] = [];
       itinerary.legs.forEach((leg, index) => {
         const path: Stop[] =
           leg.kind === "ride"
             ? leg.stop_ids.map((id) => getStop(id)).filter((s): s is Stop => !!s)
             : [leg.from, leg.to];
-        const coordinates = path.map((stop) => [stop.lng, stop.lat]);
-        coordinates.forEach((coordinate) => bounds.extend(coordinate as [number, number]));
+        const coordinates = path.map((stop): [number, number] => [stop.lng, stop.lat]);
+        coordinates.forEach((coordinate) => bounds.extend(coordinate));
+        paths.push(coordinates);
         const isWalk = leg.kind === "walk";
         map.addSource(`leg-${index}`, {
           type: "geojson",
@@ -125,9 +131,26 @@ export default function JourneyMap({
       }
 
       if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 52, maxZoom: 14, duration: 0 });
+
+      // The trip draws itself once, origin to destination.
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const began = performance.now();
+      const draw = (now: number) => {
+        const progress = Math.min(Math.max(now - began, 0) / DRAW_MS, 1);
+        partialLine(paths, 1 - (1 - progress) ** 2).forEach((coordinates, index) => {
+          map.getSource<maplibregl.GeoJSONSource>(`leg-${index}`)?.setData({
+            type: "Feature",
+            properties: {},
+            geometry: { type: "LineString", coordinates },
+          });
+        });
+        if (progress < 1) frame = requestAnimationFrame(draw);
+      };
+      frame = requestAnimationFrame(draw);
     });
 
     return () => {
+      cancelAnimationFrame(frame);
       markers.forEach((marker) => marker.remove());
       map.remove();
     };
@@ -136,7 +159,7 @@ export default function JourneyMap({
   return (
     <div
       ref={containerRef}
-      className={cn("w-full overflow-hidden rounded-lg border", className)}
+      className={cn("w-full overflow-hidden rounded-xl border-[1.5px] border-foreground", className)}
       role="img"
       aria-label="Map of your journey"
     />

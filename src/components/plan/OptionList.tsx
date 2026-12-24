@@ -1,6 +1,8 @@
 "use client";
 
+import { m } from "motion/react";
 import RoutePlate from "@/components/common/RoutePlate";
+import { GLIDE } from "@/components/ui/segmented";
 import type { PlanOption, Preference } from "@/core/planner";
 import { formatPeso } from "@/core/transit/fare";
 import { formatDuration } from "@/core/transit/time";
@@ -25,7 +27,7 @@ export default function OptionList({
   if (options.length === 0) return null;
   return (
     <section className="mt-6" aria-label="Route options">
-      <ul className="divide-y overflow-hidden rounded-lg border border-input">
+      <ul className="space-y-2">
         {options.map(({ itinerary, best_for }) => {
           const on = best_for.includes(selected);
           const transfers = Math.max(itinerary.rides - 1, 0);
@@ -35,8 +37,9 @@ export default function OptionList({
                 type="button"
                 aria-pressed={on}
                 onClick={() => onSelect(best_for[0])}
-                className={cn("w-full border-l-4 px-3.5 py-3 text-left focus-visible:-outline-offset-2", on ? "border-l-foreground" : "border-l-transparent hover:bg-accent")}
+                className={cn("relative w-full rounded-lg bg-card px-4 py-3 text-left transition-transform active:scale-[0.985]", !on && "hover:bg-accent")}
               >
+                {on && <m.span layoutId="option" transition={GLIDE} className="absolute inset-0 rounded-lg border-[3px] border-foreground" />}
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-semibold">{best_for.map((p) => LABEL[p]).join(", ")}</span>
                   <span className="whitespace-nowrap text-lg font-bold tabular-nums">{formatDuration(itinerary.total_mins)}</span>

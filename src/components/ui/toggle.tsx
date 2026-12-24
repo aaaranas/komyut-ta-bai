@@ -31,7 +31,7 @@ export function Toggle({
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-1.5 top-1.5 size-4 rounded-full bg-muted-foreground transition-transform peer-checked:translate-x-5 peer-checked:bg-background"
+          className="pointer-events-none absolute left-1.5 top-1.5 size-4 rounded-full bg-muted-foreground transition-transform duration-300 ease-[var(--spring)] peer-checked:translate-x-5 peer-checked:bg-background"
         />
       </span>
     </label>

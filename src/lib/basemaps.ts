@@ -65,5 +65,5 @@ export function basemapStyle(id: string, theme: MapTheme): string | maplibregl.S
 
 /** Casing color drawn under route lines so they read on either theme. */
 export function casingColor(theme: MapTheme): string {
-  return theme === "dark" ? "#121417" : "#ffffff";
+  return theme === "dark" ? "#0c0f15" : "#ffffff";
 }

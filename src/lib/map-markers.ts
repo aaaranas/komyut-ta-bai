@@ -19,13 +19,17 @@ export function dotMarker(color: string, size: number, filled = true): HTMLEleme
   element.style.borderRadius = "9999px";
   element.style.backgroundColor = filled ? color : "var(--background)";
   element.style.border = `${filled ? 2 : 3}px solid ${filled ? "var(--background)" : color}`;
+  if (filled && size >= 18) {
+    element.classList.add("pulse-ring");
+    element.style.setProperty("--pulse", color);
+  }
   return element;
 }
 
 /** A vehicle someone is sharing: its route code on its line color. */
 export function plateMarker(label: string, color: string): HTMLElement {
   const element = document.createElement("div");
-  element.className = "rounded-[5px] px-1.5 py-0.5 text-xs font-extrabold text-white shadow-[0_0_0_2px_var(--background)]";
+  element.className = "rounded-[5px] border-2 border-white px-1.5 pb-0 pt-0.5 font-sign text-xs text-white shadow-[0_0_0_2px_var(--background)]";
   element.style.backgroundColor = color;
   element.textContent = label;
   return element;

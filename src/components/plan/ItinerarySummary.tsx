@@ -26,23 +26,25 @@ export default function ItinerarySummary({ itinerary, origin, destination }: Pro
   const rides = itinerary.legs.filter((leg) => leg.kind === "ride");
 
   return (
-    <section aria-label="Trip summary">
-      <div className="flex items-end justify-between gap-6">
+    <section aria-label="Trip summary" className="ticket ticket-in py-4">
+      <div className="flex items-end justify-between gap-6 px-4">
         <div>
-          <p className="text-[2.5rem] font-bold leading-none tabular-nums">
-            {formatDuration(itinerary.total_mins)}
+          <p className="overflow-hidden text-[2.5rem] font-extrabold leading-none tabular-nums">
+            <span key={itinerary.total_mins} className="roll">{formatDuration(itinerary.total_mins)}</span>
           </p>
           <p className="mt-2 text-sm tabular-nums text-muted-foreground">
             {formatClock(itinerary.depart_at)} to {formatClock(itinerary.arrive_at)}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-2xl font-bold leading-none tabular-nums">{formatPeso(itinerary.fare)}</p>
+          <p className="overflow-hidden text-2xl font-extrabold leading-none tabular-nums"><span key={itinerary.fare} className="roll">{formatPeso(itinerary.fare)}</span></p>
           <p className="mt-2 text-sm tabular-nums text-muted-foreground">{formatPeso(itinerary.discounted_fare)} discounted</p>
         </div>
       </div>
 
-      <ol className="mt-4 flex flex-wrap items-center gap-y-2" aria-label="Vehicles in order">
+      <div className="ticket-tear my-4" aria-hidden="true" />
+
+      <ol className="flex px-4 flex-wrap items-center gap-y-2" aria-label="Vehicles in order">
         {rides.map((leg, index) =>
           leg.kind === "ride" ? (
             <li key={index} className="flex items-center">
@@ -53,7 +55,7 @@ export default function ItinerarySummary({ itinerary, origin, destination }: Pro
         )}
       </ol>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+      <div className="mt-3 px-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
         <p className="text-muted-foreground">{breakdown.join(", ")}</p>
         <div className="flex items-center gap-4">
           <button
@@ -69,7 +71,7 @@ export default function ItinerarySummary({ itinerary, origin, destination }: Pro
       </div>
 
       {showFares && (
-        <dl className="mt-3 divide-y border-y text-sm">
+        <dl className="mx-4 mt-3 divide-y border-t text-sm">
           {rides.map((leg, index) =>
             leg.kind === "ride" ? (
               <div key={index} className="flex items-center justify-between gap-3 py-2">

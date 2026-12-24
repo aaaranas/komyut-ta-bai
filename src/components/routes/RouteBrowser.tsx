@@ -1,5 +1,6 @@
 "use client";
 
+import Board from "@/components/common/Board";
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -67,7 +68,7 @@ export default function RouteBrowser() {
   if (routes.length === 0) {
     return (
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-8">
-        <h1 className="text-2xl font-bold">Routes</h1>
+        <Board>Routes</Board>
         <NoRoutesYet className="mt-3 max-w-prose" />
       </main>
     );
@@ -75,7 +76,7 @@ export default function RouteBrowser() {
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-8">
-      <h1 className="text-2xl font-bold">Routes</h1>
+      <Board>Routes</Board>
       <p className="mt-1 text-sm text-muted-foreground">
         {routes.length} route{routes.length === 1 ? "" : "s"}{unverified > 0 && `, ${unverified} not yet field-checked`}.
       </p>

@@ -16,7 +16,7 @@ export default function RoutePlate({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-[5px] font-bold leading-none tabular-nums tracking-tight",
+        "inline-flex shrink-0 items-center justify-center rounded-[5px] pt-px font-sign leading-none shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.55)]",
         size === "sm" ? "h-5 min-w-8 px-1.5 text-[0.6875rem]" : "h-7 min-w-11 px-2 text-sm",
         className
       )}

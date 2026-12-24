@@ -13,7 +13,7 @@ export default function TripBar() {
   return (
     <>
       {trip && (
-        <div className="border-t bg-muted" role="region" aria-label="Active trip">
+        <div className="bg-[#0d2f86] text-white" role="region" aria-label="Active trip">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
             <Link href="/trip" className="min-w-0 flex-1 py-1 text-sm font-semibold underline-offset-4 hover:underline">
               <span className="block truncate">Trip to {getStop(trip.destination_id)?.name}</span>
@@ -22,11 +22,11 @@ export default function TripBar() {
               <button
                 type="button"
                 onClick={() => pauseLocation(locationState === "on")}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium hover:bg-accent"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium hover:bg-white/15"
               >
                 {locationState === "on" ? (
                   <>
-                    <MapPin className="size-4 text-live" /> Location on. <span className="underline underline-offset-4">Stop</span>
+                    <MapPin className="size-4 text-[#ffc21a]" /> Location on. <span className="underline underline-offset-4">Stop</span>
                   </>
                 ) : (
                   <>

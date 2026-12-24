@@ -581,7 +581,7 @@ function LabelControl({
           disabled={disabled}
           onClick={() => onSave(label, chosenBasis, chosenSplit)}
           className={`min-h-8 rounded-md border px-2 text-xs font-medium ${
-            current === label ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent"
+            current === label ? "border-foreground bg-foreground text-background" : "hover:bg-accent"
           }`}
         >
           {label}

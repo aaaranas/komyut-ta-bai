@@ -94,7 +94,7 @@ export default function StopCombobox({ label, placeholder, value, onChange, vari
       <div
         className={cn(
           "flex items-center gap-3",
-          variant === "field" && "rounded-lg border border-input bg-background px-3 focus-within:border-ring"
+          variant === "field" && "rounded-lg border-[1.5px] border-input bg-card px-3 focus-within:border-ring"
         )}
       >
         {leading}
@@ -115,7 +115,7 @@ export default function StopCombobox({ label, placeholder, value, onChange, vari
           onBlur={() => {
             blurTimeout.current = setTimeout(() => setOpen(false), 150);
           }}
-          className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+          className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none font-semibold placeholder:font-normal placeholder:text-muted-foreground"
         />
         <button
           type="button"
@@ -136,7 +136,7 @@ export default function StopCombobox({ label, placeholder, value, onChange, vari
         <ul
           id={`${id}-list`}
           role="listbox"
-          className="absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto rounded-lg border border-input bg-popover py-1"
+          className="absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto rounded-lg border-[1.5px] border-foreground bg-popover py-1"
         >
           {isNearbyMode && <li className="px-3 py-1.5 text-xs text-muted-foreground">Nearest to you</li>}
           {suggestions.map((stop) => (

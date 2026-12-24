@@ -1,9 +1,11 @@
 "use client";
 
 import { BellRing, Map, Megaphone, Navigation, UserRound } from "lucide-react";
+import { m } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useConditions } from "@/components/providers/ConditionsProvider";
+import { GLIDE } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -23,7 +25,7 @@ export function DesktopNav() {
   const pathname = usePathname();
   const alerts = useAlertCount();
   return (
-    <nav aria-label="Main" className="hidden items-center gap-5 md:flex">
+    <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
       {LINKS.map(({ href, label, match }) => {
         const active = match(pathname);
         return (
@@ -32,11 +34,12 @@ export function DesktopNav() {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "text-sm transition-colors",
-              active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"
+              "relative inline-flex min-h-11 items-center rounded-md px-3 text-sm transition-colors",
+              active ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
             {label}
+            {active && <m.span layoutId="nav" transition={GLIDE} className="absolute inset-x-3 bottom-1 h-1 bg-foreground" />}
             {href === "/alerts" && alerts > 0 && <span className="ml-1 tabular-nums text-muted-foreground">{alerts}</span>}
           </Link>
         );
@@ -50,9 +53,10 @@ export function MobileTabBar() {
   const pathname = usePathname();
   const alerts = useAlertCount();
   return (
-    <nav
+    <m.nav
+      layoutRoot
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-foreground bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {LINKS.map(({ href, label, Icon, match }) => {
@@ -63,12 +67,19 @@ export function MobileTabBar() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-15 flex-col items-center justify-center gap-1 text-xs",
-                  active ? "font-semibold text-foreground" : "text-muted-foreground"
+                  "relative flex min-h-15 flex-col items-center justify-center gap-1 text-xs",
+                  active ? "font-bold text-foreground" : "text-muted-foreground"
                 )}
               >
-                <span className="relative">
-                  <Icon className="size-5" />
+                {active && href !== "/report" && <m.span layoutId="tab" transition={GLIDE} className="absolute inset-x-2 top-0 h-1 bg-foreground" />}
+                <span
+                  className={cn(
+                    "relative",
+                    // The buzzer: reporting is one press away on every screen.
+                    href === "/report" && "-mt-7 grid size-13 place-items-center rounded-full border-2 border-[#12151c] bg-[#c3161c] text-white shadow-[0_3px_0_#12151c] transition-[transform,box-shadow] active:translate-y-[3px] active:shadow-none"
+                  )}
+                >
+                  <Icon className={href === "/report" ? "size-6" : "size-5"} />
                   {href === "/alerts" && alerts > 0 && (
                     <span className="absolute -right-1.5 -top-1 size-2 rounded-full bg-destructive" aria-label={`${alerts} active`} />
                   )}
@@ -79,6 +90,6 @@ export function MobileTabBar() {
           );
         })}
       </ul>
-    </nav>
+    </m.nav>
   );
 }

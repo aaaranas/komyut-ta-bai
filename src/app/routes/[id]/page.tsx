@@ -1,3 +1,4 @@
+import Board from "@/components/common/Board";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -43,7 +44,7 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
       <div className="mt-3 flex items-start gap-3">
         <RoutePlate route={route} className="mt-1" />
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold leading-tight">{routeTitle(route)}</h1>
+          <Board>{routeTitle(route)}</Board>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {routeSubtitle(route)}
           </p>

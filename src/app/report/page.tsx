@@ -1,3 +1,4 @@
+import Board from "@/components/common/Board";
 import type { Metadata } from "next";
 import { TriangleAlert } from "lucide-react";
 import { Suspense } from "react";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function ReportPage() {
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-8">
-      <h1 className="text-2xl font-bold">Report a problem</h1>
+      <Board>Report a problem</Board>
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">
         Your report is checked against others before it changes anyone&apos;s route. You can withdraw it any time.
       </p>

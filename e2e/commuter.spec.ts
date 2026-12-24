@@ -56,6 +56,18 @@ test("says routes are still being added when there are none", async ({ page }) =
   }
 });
 
+test("keeps the street scene still when the phone asks for less motion", async ({ page }) => {
+  const scripts: string[] = [];
+  page.on("request", (request) => scripts.push(request.url()));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await welcome(page, false);
+  await expect(page.locator('img[src*="/scene/"]')).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(scripts.filter((url) => url.includes("street-scene"))).toEqual([]);
+  await expect(page.getByRole("button", { name: /street scene/ })).toHaveCount(0);
+});
+
 test("shows Google traffic only when asked, and says when it fails", async ({ page }) => {
   test.skip(!process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY, "Built without a Google key");
   const asked: string[] = [];

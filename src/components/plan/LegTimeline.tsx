@@ -18,21 +18,23 @@ import { cn } from "@/lib/utils";
 const GRID = "grid grid-cols-[4.25rem_1rem_minmax(0,1fr)] gap-x-3";
 
 /** One stretch of the line: solid for vehicles, dotted for walking. */
-function Rail({ leg, part }: { leg: Leg | undefined; part: "top" | "bottom" | "full" }) {
+function Rail({ leg, part, order, riding = false }: { leg: Leg | undefined; part: "top" | "bottom" | "full"; order: number; riding?: boolean }) {
   if (!leg) return null;
   const position = part === "top" ? "top-0 h-1/2" : part === "bottom" ? "bottom-0 h-1/2" : "inset-y-0";
+  // Stretches draw one after another, from origin to destination.
+  const delay = `${Math.min(order * 0.12, 1.2)}s`;
   if (leg.kind === "walk") {
     return (
       <span
-        className={cn("absolute left-1/2 -translate-x-1/2 border-l-[3px] border-dotted", position)}
-        style={{ borderColor: MODE_CONFIG.walk.hex }}
+        className={cn("rail absolute left-1/2 -translate-x-1/2 border-l-[3px] border-dotted", position)}
+        style={{ borderColor: MODE_CONFIG.walk.hex, animationDelay: delay }}
       />
     );
   }
   return (
     <span
-      className={cn("absolute left-1/2 w-1 -translate-x-1/2", position)}
-      style={{ backgroundColor: MODE_CONFIG[leg.route.mode].hex }}
+      className={cn("absolute left-1/2 w-1.5 -translate-x-1/2", riding ? "rail-riding" : "rail", position)}
+      style={{ backgroundColor: MODE_CONFIG[leg.route.mode].hex, animationDelay: riding ? undefined : delay }}
     />
   );
 }
@@ -42,20 +44,22 @@ function StopRow({
   time,
   before,
   after,
+  order,
   isDestination = false,
 }: {
   stop: Stop;
   time: number;
   before?: Leg;
   after?: Leg;
+  order: number;
   isDestination?: boolean;
 }) {
   return (
     <li className={cn(GRID, "min-h-10")}>
       <span className="self-center whitespace-nowrap text-right text-[0.8125rem] font-semibold tabular-nums">{formatClock(time)}</span>
       <span className="relative flex items-center justify-center">
-        <Rail leg={before} part="top" />
-        <Rail leg={after} part="bottom" />
+        <Rail leg={before} part="top" order={order} />
+        <Rail leg={after} part="bottom" order={order + 0.5} />
         <span
           className={cn(
             "relative size-3.5",
@@ -162,16 +166,17 @@ function WalkDetails({ leg }: { leg: WalkLeg }) {
 /** The trip as a transit line: stops as nodes, each vehicle as a colored stretch. */
 export default function LegTimeline({ itinerary, active = false }: { itinerary: Itinerary; active?: boolean }) {
   const { legs } = itinerary;
+  const { ridingRouteId } = useTrip();
   if (legs.length === 0) return null;
   return (
     <ol aria-label="Trip steps">
-      <StopRow stop={legs[0].from} time={itinerary.depart_at} after={legs[0]} />
+      <StopRow stop={legs[0].from} time={itinerary.depart_at} after={legs[0]} order={0} />
       {legs.map((leg, index) => (
         <Fragment key={`${leg.from.id}-${index}`}>
           <li className={GRID}>
             <span />
             <span className="relative">
-              <Rail leg={leg} part="full" />
+              <Rail leg={leg} part="full" order={index * 2 + 1} riding={active && leg.kind === "ride" && leg.route.id === ridingRouteId} />
             </span>
             {leg.kind === "ride" ? <RideDetails leg={leg} active={active} /> : <WalkDetails leg={leg} />}
           </li>
@@ -180,6 +185,7 @@ export default function LegTimeline({ itinerary, active = false }: { itinerary: 
             time={endOf(leg)}
             before={leg}
             after={legs[index + 1]}
+            order={index * 2 + 2}
             isDestination={index === legs.length - 1}
           />
         </Fragment>

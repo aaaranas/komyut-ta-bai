@@ -45,8 +45,8 @@ export default function InstallPrompt() {
   if (!isVisible) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-50 border-t bg-background md:bottom-0">
-      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5">
+    <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 border-t bg-background md:bottom-0">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
         <Download className="size-4 shrink-0 text-muted-foreground" />
         <p className="flex-1 text-sm text-foreground">Add Komyut ta Bai to your home screen.</p>
         <Button type="button" size="sm" onClick={accept}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { m } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -165,9 +166,9 @@ export default function ReportFlow() {
   if (receipt) {
     const status = receipt.event_status;
     return (
-      <div className="mt-8">
-        <StatusLabel status={status} />
-        <h2 className="mt-2 text-xl font-bold">
+      <div className="ticket ticket-in mt-8 p-4">
+        <StatusLabel key={status} status={status} className="stamp" />
+        <h2 className="mt-3 font-sign text-lg leading-tight">
           {status === "withdrawn" ? "Report withdrawn" : "Salamat, bai. Report sent."}
         </h2>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
@@ -177,7 +178,8 @@ export default function ReportFlow() {
               ? "Others see it as pending. It changes routes once another person or an official source agrees."
               : STATUS_CONFIG[status].description}
         </p>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="ticket-tear my-5" aria-hidden="true" />
+        <div className="flex flex-wrap gap-2">
           {status !== "withdrawn" && (
             <Button variant="outline" onClick={() => void withdraw()} disabled={busy}>
               Withdraw report
@@ -213,7 +215,7 @@ export default function ReportFlow() {
         </label>
       )}
       <Step number={1} title="What's happening?">
-        <div className="divide-y overflow-hidden rounded-lg border border-input">
+        <div className="grid grid-cols-2 gap-2.5">
           {REPORT_CATEGORIES.map((key) => {
             const config = CATEGORY_CONFIG[key];
             const selected = category === key;
@@ -228,15 +230,21 @@ export default function ReportFlow() {
                   setError(null);
                 }}
                 className={cn(
-                  "flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left focus-visible:-outline-offset-2",
-                  selected ? "bg-foreground text-background" : "hover:bg-accent"
+                  "flex min-h-32 flex-col justify-between gap-3 rounded-lg border-2 bg-card p-3 text-left transition-[background-color,border-color,transform] active:scale-[0.97]",
+                  selected ? "border-foreground bg-foreground text-background" : "border-transparent hover:border-input"
                 )}
               >
-                <span className="shrink-0" style={selected ? undefined : { color: config.hex }} aria-hidden="true">
-                  <config.Icon className="size-5" />
-                </span>
+                <m.span
+                  className="grid size-12 place-items-center rounded-lg text-white"
+                  style={{ backgroundColor: config.hex }}
+                  animate={selected ? { rotate: [0, -10, 8, 0], scale: [1, 1.12, 1] } : { rotate: 0, scale: 1 }}
+                  transition={{ duration: 0.4 }}
+                  aria-hidden="true"
+                >
+                  <config.Icon className="size-6" />
+                </m.span>
                 <span>
-                  <span className="block font-semibold leading-tight">{config.label}</span>
+                  <span className="block text-base font-bold leading-tight">{config.label}</span>
                   <span className={cn("block text-sm", !selected && "text-muted-foreground")}>{config.prompt}</span>
                 </span>
               </button>

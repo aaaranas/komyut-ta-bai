@@ -1,5 +1,6 @@
 "use client";
 
+import Board from "@/components/common/Board";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -67,7 +68,7 @@ export default function AlertsView() {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-8">
       <div className="flex items-start justify-between gap-4">
-        <h1 className="text-2xl font-bold">Alerts</h1>
+        <Board>Alerts</Board>
         <Button asChild>
           <Link href="/report">Report</Link>
         </Button>

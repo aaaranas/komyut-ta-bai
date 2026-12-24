@@ -15,7 +15,7 @@ export default function SavedTrips() {
   if (saved.length === 0) return null;
 
   return (
-    <section aria-labelledby="saved" className="mb-10">
+    <section aria-labelledby="saved" >
       <h2 id="saved" className="text-base font-bold">
         Saved trips
       </h2>

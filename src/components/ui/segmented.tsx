@@ -1,6 +1,11 @@
 "use client";
 
+import { m } from "motion/react";
+import { useId } from "react";
 import { cn } from "@/lib/utils";
+
+/** How a selection travels from one choice to the next. */
+export const GLIDE = { type: "spring", stiffness: 520, damping: 38 } as const;
 
 /** A small set of mutually exclusive options, e.g. Fastest / Cheapest. */
 export function Segmented<T extends string>({
@@ -16,8 +21,9 @@ export function Segmented<T extends string>({
   label: string;
   className?: string;
 }) {
+  const thumb = useId();
   return (
-    <div role="group" aria-label={label} className={cn("inline-flex divide-x divide-input overflow-hidden rounded-lg border border-input", className)}>
+    <div role="group" aria-label={label} className={cn("inline-flex rounded-lg border-[1.5px] border-input bg-card p-0.5", className)}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -25,13 +31,14 @@ export function Segmented<T extends string>({
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "min-h-11 flex-1 whitespace-nowrap px-3.5 focus-visible:-outline-offset-2 text-sm font-medium transition-colors",
+            "relative min-h-11 flex-1 whitespace-nowrap rounded-md px-3.5 text-sm font-semibold transition-colors",
             value === option.value
-              ? "bg-foreground text-background"
+              ? "text-background"
               : "hover:bg-accent"
           )}
         >
-          {option.label}
+          {value === option.value && <m.span layoutId={thumb} transition={GLIDE} className="absolute inset-0 rounded-md bg-foreground" />}
+          <span className="relative">{option.label}</span>
         </button>
       ))}
     </div>

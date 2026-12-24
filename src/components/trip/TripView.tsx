@@ -1,5 +1,6 @@
 "use client";
 
+import Board from "@/components/common/Board";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import LegTimeline from "@/components/plan/LegTimeline";
@@ -22,7 +23,7 @@ export default function TripView() {
   if (!trip) {
     return (
       <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-8">
-        <h1 className="text-2xl font-bold">No active trip</h1>
+        <Board>No active trip</Board>
         <p className="mt-2 text-muted-foreground">Plan a trip and tap Start trip to follow it here and get alerts along the way.</p>
         <Button asChild size="lg" className="mt-5">
           <Link href="/">Plan a trip</Link>
@@ -34,9 +35,9 @@ export default function TripView() {
   const sharing = allows(consent, "ride_sharing");
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-6">
-      <h1 className="text-2xl font-bold leading-tight">
+      <Board className="board-blue">
         To {getStop(trip.destination_id)?.name}
-      </h1>
+      </Board>
       <p className="mt-2 text-sm text-muted-foreground">
         {locationState === "blocked"
           ? "Location is blocked for this site, so nothing is shared. Trip alerts still work."

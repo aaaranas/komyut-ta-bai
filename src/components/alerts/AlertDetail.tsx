@@ -1,5 +1,6 @@
 "use client";
 
+import Board from "@/components/common/Board";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -57,7 +58,7 @@ export default function AlertDetail({ id }: { id: string }) {
         <p className="mt-6 text-muted-foreground">Alerts can&apos;t be loaded without a connection.</p>
       ) : (
         <div className="mt-6">
-          <h1 className="text-2xl font-bold">This alert has ended</h1>
+          <Board>This alert has ended</Board>
           <p className="mt-2 text-muted-foreground">It cleared or got too old, so it no longer changes any route.</p>
         </div>
       )}
@@ -76,7 +77,7 @@ function Detail({ event }: { event: PublicEvent }) {
 
   return (
     <article>
-      <h1 className="mt-2 flex items-start gap-2 text-2xl font-bold leading-tight">
+      <h1 className="mt-2 flex items-start gap-2 font-sign text-xl leading-tight">
         <span className="mt-0.5 shrink-0" style={{ color: hex }} aria-hidden="true">
           <Icon className="size-6" />
         </span>

@@ -4,74 +4,76 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Monochrome chrome, so the only color on screen is information: transit
- * line colors (see MODE_CONFIG) and live-condition signals. Type is
- * Overpass, an open descendant of the Highway Gothic road-sign face.
+ * The look comes from the jeepney: titles are painted signboards, the main
+ * action is signal yellow with an ink edge you can press, and a trip is a
+ * paper ticket. Reds, blues, and greens still mean something (transit lines
+ * and live conditions), so they stay off ordinary controls.
  */
 :root {
-  --radius: 0.375rem;
+  --radius: 0.5rem;
 
-  --background: #ffffff;
-  --foreground: #16181d;
+  --background: #f1f3f6;
+  --foreground: #12151c;
   --card: #ffffff;
-  --card-foreground: #16181d;
+  --card-foreground: #12151c;
   --popover: #ffffff;
-  --popover-foreground: #16181d;
+  --popover-foreground: #12151c;
 
-  /* Interactive elements are ink, not a brand hue. */
-  --primary: #16181d;
-  --primary-foreground: #ffffff;
+  --primary: #ffc21a;
+  --primary-foreground: #12151c;
+  --edge: #12151c;
 
-  --secondary: #f2f3f5;
-  --secondary-foreground: #16181d;
-  --muted: #f2f3f5;
-  --muted-foreground: #5f6670;
-  --accent: #eceef1;
-  --accent-foreground: #16181d;
+  --secondary: #e4e8ee;
+  --secondary-foreground: #12151c;
+  --muted: #e4e8ee;
+  --muted-foreground: #545c69;
+  --accent: #e4e8ee;
+  --accent-foreground: #12151c;
 
-  --destructive: #c4321f;
+  --destructive: #c3161c;
   --destructive-foreground: #ffffff;
 
-  --border: #e3e5e8;
-  --input: #d5d9de;
-  --ring: #16181d;
+  --border: #d5dae2;
+  --input: #aab2bf;
+  --ring: #12151c;
 
-  /* Signals */
-  --live: #13804a;
-  --warn: #9a5b00;
-  --warn-soft: #fff5e1;
+  --live: #13703f;
+  --warn: #8a5000;
+  --warn-soft: #ffedc2;
   --forecast: #2b5f9e;
+
+  --spring: cubic-bezier(0.2, 1.35, 0.4, 1);
+  --glide: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .dark {
-  --background: #121417;
-  --foreground: #eceef1;
-  --card: #181b1f;
-  --card-foreground: #eceef1;
-  --popover: #1c1f24;
-  --popover-foreground: #eceef1;
+  --background: #0c0f15;
+  --foreground: #eef1f6;
+  --card: #161b24;
+  --card-foreground: #eef1f6;
+  --popover: #1b212c;
+  --popover-foreground: #eef1f6;
 
-  --primary: #eceef1;
-  --primary-foreground: #121417;
+  --edge: #8a6400;
 
-  --secondary: #20242a;
-  --secondary-foreground: #eceef1;
-  --muted: #20242a;
-  --muted-foreground: #9aa1ab;
-  --accent: #262b32;
-  --accent-foreground: #eceef1;
+  --secondary: #202734;
+  --secondary-foreground: #eef1f6;
+  --muted: #202734;
+  --muted-foreground: #9da7b7;
+  --accent: #252d3b;
+  --accent-foreground: #eef1f6;
 
-  --destructive: #f26b56;
-  --destructive-foreground: #121417;
+  --destructive: #ff6b5e;
+  --destructive-foreground: #12151c;
 
-  --border: #2a2f36;
-  --input: #3a4049;
-  --ring: #eceef1;
+  --border: #29313f;
+  --input: #4a5567;
+  --ring: #ffc21a;
 
-  --live: #3fcf82;
-  --warn: #f2b65c;
-  --warn-soft: rgb(242 182 92 / 0.1);
-  --forecast: #86b6ec;
+  --live: #46d48a;
+  --warn: #ffc45c;
+  --warn-soft: rgb(255 196 92 / 0.12);
+  --forecast: #8dbbf0;
 }
 
 @theme inline {
@@ -99,6 +101,7 @@
   --color-warn-soft: var(--warn-soft);
   --color-forecast: var(--forecast);
 
+  --font-sign: var(--font-bungee), var(--font-overpass), sans-serif;
   --font-sans: var(--font-overpass), ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
@@ -124,8 +127,173 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* ── Signs, keys, and tickets ─────────────────────────────────────────── */
+
+/* A painted destination board. The inner line is the sign painter's border. */
+.board {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background: #ffc21a;
+  color: #12151c;
+  border: 2px solid #12151c;
+  box-shadow: inset 0 0 0 2px #ffc21a, inset 0 0 0 3.5px #12151c;
+  padding: 0.6rem 0.95rem 0.5rem;
+  font-family: var(--font-sign);
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.board-blue {
+  background: #0d2f86;
+  color: #ffffff;
+  border-color: #0d2f86;
+  box-shadow: inset 0 0 0 2px #0d2f86, inset 0 0 0 3.5px #ffffff;
+}
+/* The words roll into place, like a bus blind. */
+.roll {
+  display: inline-block;
+  animation: roll 0.5s var(--spring) backwards;
+}
+@keyframes roll {
+  from {
+    transform: translateY(115%);
+  }
+}
+
+/* The jeepney's pinstripe, under the header. */
+.pinstripe {
+  height: 4px;
+  background: linear-gradient(#c3161c 0 50%, #ffc21a 50% 75%, #0d2f86 75%);
+}
+
+/* A key with travel: it sits on its edge and goes down when pressed. */
+.key {
+  border: 1.5px solid var(--edge);
+  box-shadow: 0 3px 0 var(--edge);
+  transition: transform 0.12s var(--glide), box-shadow 0.12s var(--glide), background-color 0.15s;
+}
+.key:active,
+.key[aria-pressed="true"] {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--edge);
+}
+
+/* A conductor's ticket: notches at the tear line. */
+.ticket {
+  --notch: 0.5rem;
+  background: var(--card);
+  border-radius: var(--radius);
+}
+.ticket-tear {
+  position: relative;
+  border-top: 2px dashed var(--border);
+  margin-inline: 1rem;
+}
+.ticket-tear::before,
+.ticket-tear::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--notch) * -1 - 1px);
+  width: var(--notch);
+  height: calc(var(--notch) * 2);
+  background: var(--background);
+}
+.ticket-tear::before {
+  left: -1rem;
+  border-radius: 0 var(--notch) var(--notch) 0;
+}
+.ticket-tear::after {
+  right: -1rem;
+  border-radius: var(--notch) 0 0 var(--notch);
+}
+.ticket-in {
+  animation: ticket-in 0.45s var(--glide) backwards;
+}
+@keyframes ticket-in {
+  from {
+    transform: translateY(-1.25rem);
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+.stamp {
+  animation: stamp 0.35s cubic-bezier(0.3, 0, 0.2, 1) 0.15s backwards;
+}
+@keyframes stamp {
+  from {
+    transform: scale(2.4) rotate(-9deg);
+    opacity: 0;
+  }
+}
+
+/* ── Motion ───────────────────────────────────────────────────────────── */
+
+main {
+  animation: arrive 0.35s var(--glide) backwards;
+}
+@keyframes arrive {
+  from {
+    transform: translateY(0.75rem);
+  }
+}
+.rail {
+  transform-origin: top;
+  animation: rail 0.3s linear backwards;
+}
+@keyframes rail {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* The line moves while you're on it. It shows no position. */
+.rail-riding {
+  background-image: linear-gradient(transparent 55%, rgb(255 255 255 / 0.85) 55%);
+  background-size: 100% 1.25rem;
+  animation: rail-riding 0.7s linear infinite;
+}
+@keyframes rail-riding {
+  to {
+    background-position-y: 1.25rem;
+  }
+}
+.pulse-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--pulse);
+  animation: pulse-ring 2.2s var(--glide) infinite;
+}
+@keyframes pulse-ring {
+  to {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+dialog[open] {
+  animation: sheet-up 0.4s var(--glide);
+}
+dialog[open]::backdrop {
+  animation: fade-in 0.3s;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(4rem);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 

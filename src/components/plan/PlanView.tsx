@@ -1,5 +1,6 @@
 "use client";
 
+import Board from "@/components/common/Board";
 import { ArrowLeft, Bookmark, BookmarkCheck, SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -107,7 +108,7 @@ export default function PlanView() {
   const isTripSaved = savedTrip !== null && isSaved(saved, savedTrip);
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-4">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 md:px-6 pb-16 pt-4">
       <Link href="/" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" />
         Change trip
@@ -115,10 +116,10 @@ export default function PlanView() {
 
       <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:gap-12">
         <div>
-          <h1 className="mt-1 text-2xl font-bold leading-tight">
-            {origin?.name ?? "Unknown stop"}
-            <span className="block font-semibold text-muted-foreground">to {destination?.name ?? "unknown stop"}</span>
-          </h1>
+          <Board>
+            <span className="block text-sm">{origin?.name ?? "Unknown stop"}</span>
+            to {destination?.name ?? "unknown stop"}
+          </Board>
           <p className="mt-1.5 text-sm tabular-nums text-muted-foreground">
             {dateLabel}, {formatClock(request.depart.minutes)}
           </p>
