@@ -82,6 +82,22 @@ export const NO_OPERATOR = "Operator not recorded";
 export const draftStops = (points: readonly DraftPoint[]): DraftStop[] =>
   points.filter((point): point is DraftStop => point.kind === "stop");
 
+/** For a pin on a road the map has no name for. */
+const PINNED = "Pinned stop";
+
+/** Names the stops left unnamed after their street, numbered when that name is taken. */
+export function nameStops(points: readonly DraftPoint[], streets: readonly string[], taken: readonly string[]): DraftPoint[] {
+  const used = new Set([...taken, ...draftStops(points).map((stop) => stop.name)].map((name) => name.trim().toLowerCase()));
+  return points.map((point, i) => {
+    if (point.kind === "guide" || point.name.trim()) return point;
+    const base = (streets[i] || PINNED).slice(0, 70);
+    let name = base;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+    used.add(name.toLowerCase());
+    return { ...point, name };
+  });
+}
+
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const amount = (value: number | null): value is number => value !== null && Number.isFinite(value) && value >= 0;
 

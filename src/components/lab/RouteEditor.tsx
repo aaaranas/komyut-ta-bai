@@ -13,7 +13,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { describeFare, fareForDistance } from "@/core/transit/fare";
 import { nearest, type LatLng } from "@/core/transit/geo";
 import { isDetour, joinLines, nearestLeg, type Line, type RoadLine } from "@/core/transit/road-line";
-import { automaticName, draftProblems, draftStops, type DraftPoint, type DraftStop, type RouteDraft } from "@/core/transit/route-draft";
+import { automaticName, draftProblems, draftStops, nameStops, type DraftPoint, type DraftStop, type RouteDraft } from "@/core/transit/route-draft";
 import { METRO_CEBU_LGUS } from "@/core/transit/scope";
 import type { Fare, StopType } from "@/core/transit/types";
 import { api, errorMessage } from "@/lib/api";
@@ -79,12 +79,15 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 function PointDetails({
   point,
+  automatic,
   original,
   shared,
   municipalities,
   onChange,
 }: {
   point: DraftPoint;
+  /** The same stop with the name it gets when the field stays empty. */
+  automatic: DraftStop;
   /** The stop as the dataset has it. */
   original: LatLng | undefined;
   /** How many other routes use the stop. */
@@ -97,8 +100,8 @@ function PointDetails({
   }
   return (
     <div className="space-y-3 pb-2 pt-1">
-      <Field label="Stop name">
-        <Input autoFocus={point.id === null && !point.name} value={point.name} maxLength={80} onChange={(event) => onChange({ name: event.target.value })} />
+      <Field label="Stop name (optional)" hint="Empty: named after the street.">
+        <Input placeholder={automatic.name} value={point.name} maxLength={80} onChange={(event) => onChange({ name: event.target.value })} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="City or town">
@@ -152,7 +155,6 @@ export default function RouteEditor({
   const { stops: allStops, routes } = data.dataset;
 
   const { points } = draft;
-  const stops = draftStops(points);
   const color = MODE_CONFIG[draft.mode].hex;
   const onWater = draft.mode === "ferry";
   const key = keyOf(points);
@@ -186,6 +188,13 @@ export default function RouteEditor({
       clearTimeout(timer);
     };
   }, [drawing, key]);
+
+  /** What gets shown and saved: pins without a name take their street's. */
+  const named = useMemo(() => {
+    const streets = current && "road" in current ? current.road.streets : [];
+    return { ...draft, points: nameStops(points, streets, allStops.map((stop) => stop.name)) };
+  }, [draft, points, current, allStops]);
+  const stops = draftStops(named.points);
 
   const legs = current && "road" in current ? current.road.legs : null;
   const { line, onRoad } = useMemo((): { line: Line; onRoad: boolean } => {
@@ -247,7 +256,7 @@ export default function RouteEditor({
     setSelected(index + by);
   };
 
-  const problems = draftProblems(draft);
+  const problems = draftProblems(named);
   const fare: Fare | null =
     draft.base_fare === null
       ? null
@@ -261,7 +270,7 @@ export default function RouteEditor({
     setSaving(true);
     setError(null);
     try {
-      onSaved(await api.labPost<Saved>("routes", { draft, line: onRoad ? line : null }));
+      onSaved(await api.labPost<Saved>("routes", { draft: named, line: onRoad ? line : null }));
     } catch (caught) {
       setError(errorMessage(caught, "Could not save the route."));
       setSaving(false);
@@ -278,6 +287,7 @@ export default function RouteEditor({
     <PointDetails
       key={selected}
       point={chosen}
+      automatic={named.points[selected] as DraftStop}
       original={chosen.kind === "stop" && chosen.id !== null ? allStops.find((stop) => stop.id === chosen.id) : undefined}
       shared={chosen.kind === "stop" && chosen.id !== null ? sharedBy(chosen.id) : 0}
       municipalities={municipalities}
@@ -291,14 +301,14 @@ export default function RouteEditor({
         <ArrowLeft className="size-4" /> All routes
       </button>
       <h1 className="text-2xl font-bold">{draft.id ? "Edit route" : "New route"}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{draft.name.trim() || automaticName(draft)}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{draft.name.trim() || automaticName(named)}</p>
 
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="lg:sticky lg:top-20 lg:self-start">
           <div ref={mapBox} className="h-[55dvh] scroll-mt-20 min-h-80 overflow-hidden rounded-lg border-[1.5px] border-foreground lg:h-[calc(100dvh-13rem)]">
             <RouteEditorMap
               stops={allStops}
-              points={points}
+              points={named.points}
               selected={selected}
               color={color}
               line={line}
@@ -316,7 +326,7 @@ export default function RouteEditor({
             {onWater ? (
               <p className="text-muted-foreground">Ferry ports are joined by straight links.</p>
             ) : points.length < 2 ? (
-              <p className="text-muted-foreground">Tap a white dot to use a stop that exists, or anywhere else to pin a new one. Go in travel order. From far out, a tap zooms in first.</p>
+              <p className="text-muted-foreground">Tap the map to pin a stop. The first tap zooms in; the next one drops the pin. White dots are stops that already exist: tap one to use it.</p>
             ) : drawing ? (
               <p className="flex items-center gap-2 text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" /> Following the road…
@@ -395,10 +405,10 @@ export default function RouteEditor({
           </Group>
 
           <Group title={`Stops (${stops.length})`}>
-            <StopCombobox label="Add a stop by name" placeholder="Search existing stops" value={null} onChange={(stop) => stop && addExisting(stop.id)} />
+            <p className="text-sm text-muted-foreground">Tap the map to pin each stop, in travel order. Zoom in for an exact spot.</p>
             {points.length > 0 && (
               <ol className="divide-y rounded-lg border">
-                {points.map((point, index) => {
+                {named.points.map((point, index) => {
                   const isOpen = selected === index;
                   const offRoad = current && "road" in current ? current.road.off_road_m[index] : 0;
                   const detour = legs && index > 0 && isDetour(legs[index - 1], points[index - 1], point);
@@ -414,8 +424,8 @@ export default function RouteEditor({
                             <span className="mx-1.5 size-3 shrink-0 rounded-[2px] bg-foreground" />
                           )}
                           <span className="min-w-0">
-                            <span className={cn("block truncate text-sm font-semibold", point.kind === "stop" && !point.name.trim() && "text-destructive")}>
-                              {point.kind === "guide" ? "Guide point" : point.name.trim() || "New stop: name it"}
+                            <span className="block truncate text-sm font-semibold">
+                              {point.kind === "guide" ? "Guide point" : point.name}
                             </span>
                             {point.kind === "stop" && <span className="block truncate text-xs text-muted-foreground">{point.municipality || "No city or town"}</span>}
                           </span>
@@ -438,6 +448,12 @@ export default function RouteEditor({
                 })}
               </ol>
             )}
+            <details>
+              <summary className="cursor-pointer py-2 text-sm font-semibold">Find an existing stop by name instead</summary>
+              <div className="mt-2">
+                <StopCombobox label="Existing stop" placeholder="Search existing stops" value={null} onChange={(stop) => stop && addExisting(stop.id)} />
+              </div>
+            </details>
             <Field label="This line shows">
               <select className={picker} value={draft.direction} onChange={(event) => set("direction", event.target.value as RouteDraft["direction"])}>
                 <option value="one_way">One direction (add the return trip after saving)</option>
@@ -506,7 +522,7 @@ export default function RouteEditor({
                   <Input value={draft.operator} maxLength={80} onChange={(event) => set("operator", event.target.value)} />
                 </Field>
                 <Field label="Route name">
-                  <Input value={draft.name} maxLength={120} placeholder={automaticName(draft)} onChange={(event) => set("name", event.target.value)} />
+                  <Input value={draft.name} maxLength={120} placeholder={automaticName(named)} onChange={(event) => set("name", event.target.value)} />
                 </Field>
                 <Field label="Notes for commuters">
                   <Input value={draft.notes} maxLength={500} onChange={(event) => set("notes", event.target.value)} />

@@ -14,6 +14,8 @@ export interface RoadLine {
   legs: RoadLeg[];
   /** How far each point is from the road it was matched to, in metres. */
   off_road_m: number[];
+  /** The street each point was matched to; empty when the map has no name for it. */
+  streets: string[];
 }
 
 /** Most points one road request may carry; public OSRM servers accept 100. */
@@ -44,7 +46,7 @@ export function joinLines(lines: readonly Line[]): Line {
 
 interface OsrmReply {
   code?: string;
-  waypoints?: { distance?: number }[];
+  waypoints?: { distance?: number; name?: string }[];
   routes?: { legs?: { distance?: number; duration?: number; steps?: { geometry?: { coordinates?: unknown[] } }[] }[] }[];
 }
 
@@ -63,6 +65,7 @@ export function parseOsrm(raw: unknown, points: number): RoadLine | null {
       car_minutes: (leg.duration ?? 0) / 60,
     })),
     off_road_m: reply.waypoints.map((point) => Math.round(point.distance ?? 0)),
+    streets: reply.waypoints.map((point) => (typeof point.name === "string" ? point.name.trim() : "")),
   };
 }
 

@@ -67,7 +67,7 @@ test("lets a researcher draw a route on the map, and only a researcher", async (
       const from = points[i];
       return { line: [[from.lng, from.lat], [Math.max(from.lng, to.lng) + 0.002, (from.lat + to.lat) / 2], [to.lng, to.lat]], km: 2, car_minutes: 5 };
     });
-    await route.fulfill({ json: { legs, off_road_m: points.map(() => 0) } });
+    await route.fulfill({ json: { legs, off_road_m: points.map(() => 0), streets: points.map(() => "Test Street") } });
   });
   await page.addInitScript(() => localStorage.setItem("komyut-lab-key", "e2e-key"));
   await page.goto("/lab");
@@ -80,16 +80,16 @@ test("lets a researcher draw a route on the map, and only a researcher", async (
   await page.getByLabel("Covers first").fill("4");
   await page.getByLabel("Then per km").fill("1.8");
   await expect(page.getByText("10 km is ₱23.80")).toBeVisible();
-  await page.getByLabel("Add a stop by name").fill("Parkmall");
+  await page.getByText("Find an existing stop by name instead").click();
+  await page.getByLabel("Existing stop", { exact: true }).fill("Parkmall");
   await page.getByRole("option").first().getByRole("button").click();
-  // A tap on the map pins a new stop, which needs a name.
+  // A tap on the map pins a new stop, named after its street.
   await expect(page.getByRole("button", { name: /^Stop 1:/ })).toBeVisible();
   const map = page.getByRole("region", { name: "Map for pinning stops" }).first();
   await map.scrollIntoViewIfNeeded();
   await page.waitForTimeout(800); // the map moves to the stop just added
   await map.click({ position: { x: 60, y: 300 } });
-  await expect(page.getByText("New stop: name it")).toBeVisible();
-  await page.getByLabel("Stop name").filter({ visible: true }).fill("Corner Test");
+  await expect(page.getByRole("button", { name: "Stop 2: Test Street" })).toBeVisible();
   await expect(page.getByText("2.0 km")).toBeVisible();
   await page.getByLabel("First trip").fill("00:00");
   await page.getByLabel("Last trip").fill("23:59");
@@ -102,10 +102,10 @@ test("lets a researcher draw a route on the map, and only a researcher", async (
   await page.reload();
   await expect(page.getByLabel("Route number")).toHaveValue("00X");
   await save.click();
-  await expect(page.getByText(/^Saved: Jeepney 00X · .* – Corner Test$/)).toBeVisible();
+  await expect(page.getByText(/^Saved: Jeepney 00X · .* – Test Street$/)).toBeVisible();
 
   await page.goto("/routes");
-  await expect(page.getByText(/Corner Test/).first()).toBeVisible();
+  await expect(page.getByText(/Test Street/).first()).toBeVisible();
   await page.goto("/lab/routes");
   await page.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByText("This is the saved line.")).toBeVisible();

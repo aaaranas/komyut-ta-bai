@@ -4,7 +4,7 @@ import { parseRoutes, toGeoJson } from "@/core/transit/geojson";
 import { routeCode, routeTitle } from "@/core/transit/naming";
 import { normalizeRoute } from "@/core/transit/normalize";
 import { isDetour, joinLines, nearestLeg, osrmUrl, parseOsrm, type Line } from "@/core/transit/road-line";
-import { applyDraft, automaticName, draftFromRoute, draftProblems, EMPTY_DRAFT, readDraft, readLine, returnTrip, slug, type DraftStop, type RouteDraft } from "@/core/transit/route-draft";
+import { applyDraft, automaticName, draftFromRoute, draftProblems, EMPTY_DRAFT, nameStops, readDraft, readLine, returnTrip, slug, type DraftStop, type RouteDraft } from "@/core/transit/route-draft";
 import { validateDataset } from "@/core/transit/validate";
 
 const at = (name: string, lat: number, id: string | null = null): DraftStop => ({ kind: "stop", id, name, municipality: "Cebu City", type: "street_stop", lat, lng: 123.9 });
@@ -33,7 +33,7 @@ describe("road lines", () => {
   const step = (...coordinates: Line) => ({ geometry: { coordinates } });
   const reply = {
     code: "Ok",
-    waypoints: [{ distance: 3.4 }, { distance: 41.6 }, { distance: 0 }],
+    waypoints: [{ distance: 3.4, name: "Colon Street" }, { distance: 41.6 }, { distance: 0 }],
     routes: [{ legs: [
       { distance: 1500, duration: 180, steps: [step([123.9, 10.3], [123.9, 10.31]), step([123.9, 10.31], [123.91, 10.31])] },
       { distance: 500, duration: 60, steps: [step([123.91, 10.31], [123.91, 10.32]), step([123.91, 10.32], [123.91, 10.32])] },
@@ -50,6 +50,7 @@ describe("road lines", () => {
   it("reads one leg between each pair of points", () => {
     const road = parseOsrm(reply, 3)!;
     assert.deepEqual(road.off_road_m, [3, 42, 0]);
+    assert.deepEqual(road.streets, ["Colon Street", "", ""]);
     assert.deepEqual(road.legs.map(({ km, car_minutes }) => [km, car_minutes]), [[1.5, 3], [0.5, 1]]);
     // The shared corner of two steps appears once.
     assert.deepEqual(road.legs[0].line, [[123.9, 10.3], [123.9, 10.31], [123.91, 10.31]]);
@@ -142,6 +143,12 @@ describe("route drafts", () => {
     assert.equal(readLine(null), null);
     assert.equal(readLine([[123.9, 10.3], [0, 0]]), undefined);
     assert.deepEqual(readLine(line), line);
+  });
+
+  it("name unnamed pins after their street, without repeating a name", () => {
+    const pins = [at("", 10.3), at("", 10.301), { kind: "guide" as const, lat: 10.302, lng: 123.9 }, at("Mine", 10.303), at("", 10.304)];
+    const named = nameStops(pins, ["Colon Street", "Colon Street", "Ignored", "Colon Street", ""], ["colon street", "Pinned stop"]);
+    assert.deepEqual(named.map((point) => point.kind === "stop" && point.name), ["Colon Street 2", "Colon Street 3", false, "Mine", "Pinned stop 2"]);
   });
 
   it("name themselves after the number and the ends", () => {
