@@ -91,6 +91,8 @@ export interface Provenance {
 export interface Route {
   id: string;
   name: string;
+  /** Route number on the vehicle's sign, when recorded. */
+  code?: string;
   mode: Mode;
   operator: string;
   /** Stops in travel order (the outbound order for both-way routes). */

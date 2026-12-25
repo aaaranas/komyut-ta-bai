@@ -56,6 +56,65 @@ test("says routes are still being added when there are none", async ({ page }) =
   }
 });
 
+test("lets a researcher draw a route on the map, and only a researcher", async ({ page, request }) => {
+  expect((await request.get("/api/lab/routes")).status()).toBe(401);
+  expect((await request.post("/api/lab/routes/line", { data: { points: [] } })).status()).toBe(401);
+
+  // The road service is another host. This answers with a line that bows east between each pair of points.
+  await page.route("**/api/lab/routes/line", async (route) => {
+    const { points } = route.request().postDataJSON() as { points: { lat: number; lng: number }[] };
+    const legs = points.slice(1).map((to, i) => {
+      const from = points[i];
+      return { line: [[from.lng, from.lat], [Math.max(from.lng, to.lng) + 0.002, (from.lat + to.lat) / 2], [to.lng, to.lat]], km: 2, car_minutes: 5 };
+    });
+    await route.fulfill({ json: { legs, off_road_m: points.map(() => 0) } });
+  });
+  await page.addInitScript(() => localStorage.setItem("komyut-lab-key", "e2e-key"));
+  await page.goto("/lab");
+  await welcome(page, false);
+  await page.getByRole("link", { name: "Make and edit routes" }).click();
+  await page.getByRole("button", { name: "New route" }).click();
+
+  await page.getByLabel("Route number").fill("00X");
+  await page.getByLabel("Minimum fare").fill("13");
+  await page.getByLabel("Covers first").fill("4");
+  await page.getByLabel("Then per km").fill("1.8");
+  await expect(page.getByText("10 km is ₱23.80")).toBeVisible();
+  await page.getByLabel("Add a stop by name").fill("Parkmall");
+  await page.getByRole("option").first().getByRole("button").click();
+  // A tap on the map pins a new stop, which needs a name.
+  await expect(page.getByRole("button", { name: /^Stop 1:/ })).toBeVisible();
+  const map = page.getByRole("region", { name: "Map for pinning stops" }).first();
+  await map.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800); // the map moves to the stop just added
+  await map.click({ position: { x: 60, y: 300 } });
+  await expect(page.getByText("New stop: name it")).toBeVisible();
+  await page.getByLabel("Stop name").filter({ visible: true }).fill("Corner Test");
+  await expect(page.getByText("2.0 km")).toBeVisible();
+  await page.getByLabel("First trip").fill("00:00");
+  await page.getByLabel("Last trip").fill("23:59");
+  await page.getByLabel("Minutes between vehicles").fill("8");
+  const save = page.getByRole("button", { name: "Save route" });
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Minutes end to end").fill("25");
+
+  // An unfinished route survives a reload.
+  await page.reload();
+  await expect(page.getByLabel("Route number")).toHaveValue("00X");
+  await save.click();
+  await expect(page.getByText(/^Saved: Jeepney 00X · .* – Corner Test$/)).toBeVisible();
+
+  await page.goto("/routes");
+  await expect(page.getByText(/Corner Test/).first()).toBeVisible();
+  await page.goto("/lab/routes");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByText("This is the saved line.")).toBeVisible();
+  await page.getByRole("button", { name: "All routes" }).click();
+  await page.getByRole("button", { name: /^Delete Jeepney 00X/ }).click();
+  await page.getByRole("button", { name: "Delete route" }).click();
+  await expect(page.getByText("None yet.")).toBeVisible();
+});
+
 test("keeps the street scene still when the phone asks for less motion", async ({ page }) => {
   const scripts: string[] = [];
   page.on("request", (request) => scripts.push(request.url()));
@@ -176,7 +235,7 @@ test.describe("with routes", () => {
     });
     await page.goto("/");
     await welcome(page, false);
-    for (const path of ["/", TRIP, "/map", "/routes", "/routes/test-direct", "/report", "/alerts", "/me", "/about", "/interest", "/trip", "/lab"]) {
+    for (const path of ["/", TRIP, "/map", "/routes", "/routes/test-direct", "/report", "/alerts", "/me", "/about", "/interest", "/trip", "/lab", "/lab/routes"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

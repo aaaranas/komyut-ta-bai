@@ -1,6 +1,7 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { Loader2, Spline } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ConfidenceBar, ReplayTag, StatusLabel } from "@/components/common/badges";
 import { useConditions } from "@/components/providers/ConditionsProvider";
@@ -277,6 +278,14 @@ export default function LabConsole() {
           {notice}
         </p>
       )}
+
+      <div className="mt-5">
+        <Button asChild size="lg">
+          <Link href="/lab/routes">
+            <Spline /> Make and edit routes
+          </Link>
+        </Button>
+      </div>
 
       <div className="scrollbar-thin -mx-4 mt-6 overflow-x-auto px-4">
         <Segmented label="Console section" value={tab} onChange={setTab} options={[...TABS]} />

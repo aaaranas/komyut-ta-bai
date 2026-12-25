@@ -120,7 +120,17 @@ export async function uploadDataset(body: Record<string, unknown>, actor: string
   }
   const { records, report } = buildDataset(upload, activeDataset());
   if (report.errors.length > 0 || body.dry_run === true) return { stored: false as const, report };
+  const files = [upload.stops, upload.routes].filter((file) => file !== undefined).map(describeFile);
+  const snapshot = await storeSnapshot(records, { report, files, note: trimmed(body.note, 200), how: mode }, actor);
+  return { stored: true as const, report, snapshot };
+}
 
+/** Stores checked records as a dated snapshot. The planner uses it only once it is activated. */
+export async function storeSnapshot(
+  records: DatasetRecords,
+  { report, files, note, how }: Pick<DatasetSnapshotRecord, "report" | "files" | "note"> & { how: string },
+  actor: string
+): Promise<DatasetSnapshotRecord> {
   const now = new Date();
   const id = `ds-${now.toISOString().slice(0, 19).replace(/[-:T]/g, "")}-${crypto.randomUUID().slice(0, 6)}`;
   const payload: DatasetPayload = { version: id, ...records };
@@ -128,8 +138,8 @@ export async function uploadDataset(body: Record<string, unknown>, actor: string
     id,
     uploaded_at: now.toISOString(),
     uploaded_by: actor,
-    note: trimmed(body.note, 200),
-    files: [upload.stops, upload.routes].filter((file) => file !== undefined).map(describeFile),
+    note,
+    files,
     report,
     active: false,
     frozen: false,
@@ -138,9 +148,9 @@ export async function uploadDataset(body: Record<string, unknown>, actor: string
   await store.putDocument("dataset", id, payload);
   await store.write((db) => {
     db.datasets.push(snapshot);
-    audit(db, actor, "dataset.upload", `${id}: ${report.summary.stops} stops, ${report.summary.routes} routes (${mode})`);
+    audit(db, actor, "dataset.upload", `${id}: ${report.summary.stops} stops, ${report.summary.routes} routes (${how})`);
   });
-  return { stored: true as const, report, snapshot };
+  return snapshot;
 }
 
 export async function changeDataset(body: Record<string, unknown>, actor: string) {

@@ -9,7 +9,7 @@ It is the software artifact for the thesis *“Komyut ta Bai: A Participatory Se
 | Document | For |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How each research objective and formula maps to code |
-| [docs/DATASET.md](docs/DATASET.md) | Adding routes and stops with QGIS |
+| [docs/DATASET.md](docs/DATASET.md) | Adding routes and stops, on the map or with QGIS |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Setting up and running the pilot, backups, closing the study |
 
 > **Scope: Metro Cebu** — the cities of Carcar, Cebu, Danao, Lapu-Lapu, Mandaue, Naga, and Talisay, and the municipalities of Compostela, Consolacion, Cordova, Liloan, Minglanilla, and San Fernando. A route that leaves the area is planned only between its Metro Cebu stops. Out-of-scope records are flagged, not deleted (`npm run validate` reports them).
@@ -30,6 +30,7 @@ It is the software artifact for the thesis *“Komyut ta Bai: A Participatory Se
 - **Verification** — `C = 1 − ∏(1 − Rᵢ·e^(−Δtᵢ/τₖ))` with beta reputation per person. Verified at θ_pub, expired below θ_exp, closed to routing only at θ_block. Values live in [`policy.ts`](src/core/sensing/policy.ts) and are provisional until the development set.
 - **Travel times** — worked out on the phone and trimmed at both ends. Medians by time of day replace the baseline once 3 rides from 2 people support them.
 - **Official records** — no live government feed is connected. Records entered by hand are labeled "Official (manual)".
+- **Route maker** (`/lab/routes`, researchers only) — pin stops on a map, and the line follows the road between them.
 - **Research console** (`/lab`) — dataset import and snapshots, account review, pilot testers, labels, field rides, rule comparison, sensitivity analysis, CSV exports, an action log, and replay scenarios.
 
 **Not there yet:** the dataset ships with stops but **no routes**. Until routes are added ([how](docs/DATASET.md)), the app says so and plans no trips; flood and road reports, alerts, and the map work. Notifications arrive only while the app is open.
@@ -77,6 +78,7 @@ Every variable is optional locally — with none set, the app runs in **dev mode
 | `KOMYUT_DEMO` | `on` allows replay scenarios in production. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_KEY` | Adds the Google "Traffic" view to the map ([setup](docs/OPERATIONS.md#google-traffic-optional)). Display only; it never changes a route. Read at build time. |
 | `KOMYUT_WEATHER` | `on` adds the Open-Meteo forecast (outside the study's scope, so off by default). It never closes a road. |
+| `KOMYUT_ROAD_ROUTER_URL` | OSRM server for the route maker. Unset → OSRM's public server. |
 | `KOMYUT_ENABLE_PHILSENSORS`, `PHILSENSORS_API_KEY` | PhilSensors adapter stub (always "not connected" for now). |
 
 | Database command | What it does |

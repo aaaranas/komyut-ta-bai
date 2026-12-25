@@ -205,6 +205,7 @@ export function parseRoutes(raw: unknown): {
     routes.push({
       id,
       name: text(props, "name"),
+      code: text(props, "route_number") || undefined,
       mode: routeMode ?? "jeepney",
       operator: text(props, "operator"),
       stops: text(props, "stop_ids")
@@ -220,7 +221,7 @@ export function parseRoutes(raw: unknown): {
       schedule,
       departures,
       direction: direction === "both_ways" ? "both_ways" : "one_way",
-      headway_evidence: evidence === "published" || evidence === "estimate" ? evidence : undefined,
+      headway_evidence: evidence === "published" || evidence === "observed" || evidence === "estimate" ? evidence : undefined,
       notes: text(props, "notes") || undefined,
       ...sourceFields(props),
       source_url: text(props, "source_url") || undefined,
@@ -271,6 +272,7 @@ export function toGeoJson({ stops, routes, geometry }: DatasetRecords): { stops:
           properties: drop({
             route_id: route.id,
             name: route.name,
+            route_number: route.code,
             mode: route.mode,
             operator: route.operator,
             direction: route.direction ?? "both_ways",

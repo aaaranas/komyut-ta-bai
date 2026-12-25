@@ -1,3 +1,4 @@
+import { MODE_NAME } from "@/core/transit/naming";
 import {
   Bus,
   BusFront,
@@ -40,13 +41,13 @@ export interface ModeConfig {
  * Mode union in core/transit/types.
  */
 export const MODE_CONFIG: Record<Mode | "walk", ModeConfig> = {
-  jeepney: { label: "Jeepney", short: "PUJ", Icon: Jeepney, hex: "#E9A40F", ink: "#1B1406" },
-  mjeepney: { label: "Modern jeepney", short: "e-PUJ", Icon: TramFront, hex: "#E2581C", ink: "#FFFFFF" },
-  mybus: { label: "MyBus", short: "MyBus", Icon: BusFront, hex: "#D42A3C", ink: "#FFFFFF" },
-  cbrt: { label: "Cebu BRT", short: "CBRT", Icon: TrainFront, hex: "#1E7F4F", ink: "#FFFFFF" },
-  bus: { label: "Provincial bus", short: "Bus", Icon: Bus, hex: "#1F5FBF", ink: "#FFFFFF" },
-  vhire: { label: "V-hire", short: "V-hire", Icon: CarFront, hex: "#6B3FBF", ink: "#FFFFFF" },
-  ferry: { label: "Ferry", short: "Ferry", Icon: Ship, hex: "#0D8A8A", ink: "#FFFFFF" },
+  jeepney: { label: MODE_NAME.jeepney, short: "PUJ", Icon: Jeepney, hex: "#E9A40F", ink: "#1B1406" },
+  mjeepney: { label: MODE_NAME.mjeepney, short: "e-PUJ", Icon: TramFront, hex: "#E2581C", ink: "#FFFFFF" },
+  mybus: { label: MODE_NAME.mybus, short: "MyBus", Icon: BusFront, hex: "#D42A3C", ink: "#FFFFFF" },
+  cbrt: { label: MODE_NAME.cbrt, short: "CBRT", Icon: TrainFront, hex: "#1E7F4F", ink: "#FFFFFF" },
+  bus: { label: MODE_NAME.bus, short: "Bus", Icon: Bus, hex: "#1F5FBF", ink: "#FFFFFF" },
+  vhire: { label: MODE_NAME.vhire, short: "V-hire", Icon: CarFront, hex: "#6B3FBF", ink: "#FFFFFF" },
+  ferry: { label: MODE_NAME.ferry, short: "Ferry", Icon: Ship, hex: "#0D8A8A", ink: "#FFFFFF" },
   walk: { label: "Walk", short: "Walk", Icon: Footprints, hex: "#9AA0A6", ink: "#16181D" },
 };
 

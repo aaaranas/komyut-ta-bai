@@ -52,6 +52,8 @@ GTFS separates exact timetables from frequency-based service. Informal services 
 
 `src/core/transit/geojson.ts` reads QGIS layers, `validate.ts` checks them, and `src/server/dataset.ts` stores, activates, and freezes snapshots. The browser loads the active one from `/api/dataset` when its version changes (`DatasetProvider`). See [DATASET.md](DATASET.md).
 
+The route maker (`/lab/routes`) is a second way in, next to the QGIS upload. `src/core/transit/route-draft.ts` turns a drawn route into dataset records, `road-line.ts` reads the road service's reply, and `src/server/route-maker.ts` runs the same checks and stores the same kind of snapshot. The manuscript (Sections 3.2.5 and 3.2.10) describes only the QGIS upload, so its text needs this added.
+
 ## Objective 2 — participatory sensing subsystem
 
 | Concern | Where |

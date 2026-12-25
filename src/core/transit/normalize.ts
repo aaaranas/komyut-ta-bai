@@ -113,6 +113,7 @@ export function normalizeRoute(record: RouteRecord): Route {
   return {
     id: record.id,
     name: record.name,
+    code: record.code,
     mode: record.mode,
     operator: record.operator,
     stop_ids: [...record.stops]

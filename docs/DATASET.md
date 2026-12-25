@@ -2,6 +2,20 @@
 
 The planner reads one dataset at a time: the copy in [`src/data/`](../src/data/), or a snapshot uploaded in the research console (`/lab` → Dataset). Uploads need no code change or redeploy.
 
+## Making a route on the map
+
+Open `/lab` → **Make and edit routes** (`/lab/routes`). It needs the same access as the rest of the console.
+
+1. Choose the type of ride and enter the route number and the fare: one price, or a minimum fare plus a rate per kilometre.
+2. Add the stops in travel order. Tap a white dot to use a stop that exists, or anywhere else to pin a new one, then name it. From far out, a tap zooms in first.
+3. The line follows the road between the stops. If it takes the wrong street, tap the line there and drag the square onto the right one. Pins can be dragged too.
+4. Enter the hours, minutes between vehicles, and trip time, and where they come from. Tick the field check only after checking it.
+5. **Save route**. It is used for trips right away. **Make the return trip** then starts the other direction with the same details.
+
+Each save or deletion stores a new snapshot, so an earlier one can be activated again under Dataset. A frozen dataset can't be changed. The unfinished route is kept on the device until it is saved or discarded.
+
+The line comes from [OSRM](https://project-osrm.org) over OpenStreetMap roads, for a car. It doesn't know jeepney routes, so check it against the real one. The server sends OSRM only the coordinates of the points. Its public server is for light use; set `KOMYUT_ROAD_ROUTER_URL` to use another. Ferries keep straight links.
+
 ## Workflow with QGIS
 
 1. Get the current layers, from the console (**Download stops**, **Download routes**) or with `npm run dataset -- export layers`. While there are no routes, the routes layer is empty: make a new line layer with the attributes [below](#routes-layer-lines).
@@ -32,6 +46,7 @@ Each direction is its own feature unless `direction` is `both_ways`.
 | Attribute | Required | Meaning |
 |---|---|---|
 | `route_id`, `name`, `operator` | yes | |
+| `route_number` | no | What the sign on the vehicle says, e.g. `01K` |
 | `mode` | yes | `jeepney`, `mjeepney`, `mybus`, `cbrt`, `bus`, `vhire`, `ferry` |
 | `stop_ids` | yes | Stops in travel order, separated by `;` |
 | `fare_base` | yes | Pesos. A flat fare unless `fare_per_km` is set |
@@ -39,7 +54,7 @@ Each direction is its own feature unless `direction` is `both_ways`.
 | `duration_mins`, `headway_mins` | yes | End-to-end minutes, and minutes between vehicles |
 | `first_trip`, `last_trip` | yes | `HH:MM`, 24-hour |
 | `direction` | no | `one_way` (default) or `both_ways` |
-| `headway_evidence` | no | `published` or `estimate`; leave empty when observed in the field |
+| `headway_evidence` | no | `published`, `observed`, or `estimate`. Empty counts as published for a verified route, and as an estimate otherwise |
 | `schedule`, `departures` | no | JSON text for hours by day, or a published timetable |
 | `source`, `source_tier`, `source_url`, `retrieved_date` | no | A tier 3 source alone is never enough to verify a route |
 | `verification_status`, `verified_date` | no | As for stops |

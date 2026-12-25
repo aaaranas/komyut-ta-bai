@@ -57,6 +57,8 @@ export interface DepartureRecord {
 export interface RouteRecord extends SourceFields {
   id: string;
   name: string;
+  /** Route number on the vehicle's sign, e.g. "01K". */
+  code?: string;
   mode: Mode;
   operator: string;
   stops: { stop_id: string; sequence: number }[];
@@ -80,6 +82,8 @@ export interface RouteRecord extends SourceFields {
   unverified?: boolean;
   /** Where an imported route came from. */
   source_url?: string;
+  /** Points from the route maker that pull the line onto a road, each after the nth stop. */
+  guide_points?: { after: number; lat: number; lng: number }[];
 }
 
 export interface TransferRecord {

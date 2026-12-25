@@ -5,12 +5,15 @@ import { TEST_DATA_DIR } from "@/server/test-env"; // first: the store reads its
 import { CONSENT_VERSION } from "@/core/sensing/consent";
 import { BUNDLED_DATASET, activeDataset, datasetVersion, getRoute, installDataset } from "@/core/transit/catalog";
 import { TEST_DATASET, TEST_ROUTES } from "@/core/transit/fixture";
+import { EMPTY_DRAFT, type RouteDraft } from "@/core/transit/route-draft";
 import { toGeoJson } from "@/core/transit/geojson";
 import * as dataset from "@/server/dataset";
 import { HttpError } from "@/server/http";
 import * as interest from "@/server/interest";
 import * as lab from "@/server/lab";
 import * as moderation from "@/server/moderation";
+import { roadLine } from "@/server/road-router";
+import { deleteRoute, routeMakerData, saveRoute } from "@/server/route-maker";
 import * as reports from "@/server/reports";
 import * as sensing from "@/server/sensing";
 import { emptyDatabase, store } from "@/server/store";
@@ -170,6 +173,50 @@ describe("dataset snapshots", () => {
     await dataset.changeDataset({ id: "bundled", action: "activate" }, "tester");
     await dataset.changeDataset({ id, action: "delete" }, "tester");
     assert.equal(await store.getDocument("dataset", id), null);
+  });
+});
+
+describe("route maker", () => {
+  const point = (name: string, lat: number) => ({ kind: "stop" as const, id: null, name, municipality: "Cebu City", type: "street_stop" as const, lat, lng: 123.9 });
+  const draft: RouteDraft = {
+    ...EMPTY_DRAFT, code: "00X", base_fare: 13, base_km: 4, per_km: 1.8, duration_mins: 20, headway_mins: 8, first_trip: "05:00", last_trip: "21:00",
+    points: [point("North", 10.33), point("South", 10.3)],
+  };
+  const line = [[123.9, 10.33], [123.901, 10.31], [123.9, 10.3]];
+
+  it("saves a route, uses it at once, and deletes it again", async () => {
+    const { route_id, warnings } = await saveRoute({ draft, line }, "tester");
+    assert.equal(getRoute(route_id)?.code, "00X");
+    assert.deepEqual(activeDataset().geometry[route_id], line);
+    assert.ok(getRoute("test-direct"), "the other routes stay");
+    assert.ok(warnings.some((message) => message.includes("not verified")));
+    await deleteRoute(route_id, "tester");
+    assert.equal(getRoute(route_id), undefined);
+    assert.ok(getRoute("test-direct"));
+    await assert.rejects(deleteRoute(route_id, "tester"), refused(404));
+  });
+
+  it("refuses unfinished routes and a frozen dataset", async () => {
+    await assert.rejects(saveRoute({ draft: { ...draft, base_fare: null }, line }, "tester"), refused(400));
+    await assert.rejects(saveRoute({ draft, line: [[0, 0], [1, 1]] }, "tester"), refused(400));
+    await assert.rejects(saveRoute({ draft: { ...draft, id: "gone" }, line }, "tester"), refused(404));
+    const id = datasetVersion();
+    await dataset.changeDataset({ id, action: "freeze" }, "tester");
+    assert.equal((await routeMakerData()).frozen, true);
+    await assert.rejects(saveRoute({ draft, line }, "tester"), refused(409));
+    await assert.rejects(deleteRoute("test-direct", "tester"), refused(409));
+    assert.equal(datasetVersion(), id);
+    await dataset.changeDataset({ id, action: "unfreeze" }, "tester");
+    await dataset.changeDataset({ id: "bundled", action: "activate" }, "tester");
+  });
+
+  it("explains road service failures", async () => {
+    const reply = (status: number, body: unknown) => (async () => Response.json(body, { status })) as unknown as typeof fetch;
+    const points = [{ lat: 10.3, lng: 123.9 }, { lat: 10.33, lng: 123.9 }];
+    await assert.rejects(roadLine(points, reply(400, { code: "NoRoute" })), refused(422));
+    await assert.rejects(roadLine(points, reply(429, {})), refused(502));
+    await assert.rejects(roadLine(points, reply(200, { hello: 1 })), refused(502));
+    await assert.rejects(roadLine(points.slice(1), reply(200, {})), refused(400));
   });
 });
 
