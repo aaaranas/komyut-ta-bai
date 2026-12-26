@@ -7,7 +7,7 @@ The planner reads one dataset at a time: the copy in [`src/data/`](../src/data/)
 Open `/lab` → **Make and edit routes** (`/lab/routes`). It needs the same access as the rest of the console.
 
 1. Choose the type of ride and enter the route number and the fare: one price, or a minimum fare plus a rate per kilometre.
-2. Add the stops in travel order. Tap the map to pin a new one, or a white dot to use one that exists. From far out, a tap zooms in first. A pin is named after its street unless you type a name; check that name, because commuters search by it.
+2. Add the stops in travel order. Tap the map to pin a new one, or a white dot to use one that exists. From far out, a tap zooms in first. You can also paste coordinates or a full map link. A pin is named after its street unless you type a name; check that name, because commuters search by it.
 3. The line follows the road between the stops. If it takes the wrong street, tap the line there and drag the square onto the right one. Pins can be dragged too.
 4. Enter the hours, minutes between vehicles, and trip time, and where they come from. Tick the field check only after checking it.
 5. **Save route**. It is used for trips right away. **Make the return trip** then starts the other direction with the same details.
@@ -15,6 +15,8 @@ Open `/lab` → **Make and edit routes** (`/lab/routes`). It needs the same acce
 Each save or deletion stores a new snapshot, so an earlier one can be activated again under Dataset. A frozen dataset can't be changed. The unfinished route is kept on the device until it is saved or discarded.
 
 The line comes from [OSRM](https://project-osrm.org) over OpenStreetMap roads, for a car. It doesn't know jeepney routes, so check it against the real one. The server sends OSRM only the coordinates of the points. Its public server is for light use; set `KOMYUT_ROAD_ROUTER_URL` to use another. Ferries keep straight links.
+
+**See this spot in Google Maps** opens a pin there for comparison. Google restricts tracing from its maps, so don't copy a whole route's stops from it: pin on the app's map or use positions logged in the field, and record that as the source.
 
 ## Workflow with QGIS
 

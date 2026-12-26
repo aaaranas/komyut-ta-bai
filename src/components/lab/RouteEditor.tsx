@@ -11,7 +11,8 @@ import { Choice } from "@/components/ui/choice";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { describeFare, fareForDistance } from "@/core/transit/fare";
-import { nearest, type LatLng } from "@/core/transit/geo";
+import { googleMapsUrl, readCoordinates } from "@/core/transit/coordinates";
+import { isWithinCebu, nearest, type LatLng } from "@/core/transit/geo";
 import { isDetour, joinLines, nearestLeg, type Line, type RoadLine } from "@/core/transit/road-line";
 import { automaticName, draftProblems, draftStops, nameStops, type DraftPoint, type DraftStop, type RouteDraft } from "@/core/transit/route-draft";
 import { METRO_CEBU_LGUS } from "@/core/transit/scope";
@@ -130,7 +131,53 @@ function PointDetails({
           Put it back where it was
         </Button>
       )}
+      <a href={googleMapsUrl(point)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold underline">
+        See this spot in Google Maps
+      </a>
     </div>
+  );
+}
+
+/** For a spot found elsewhere: a phone's GPS, a field log, or another map. */
+function PasteLocation({ onAdd }: { onAdd: (at: LatLng) => void }) {
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const add = () => {
+    const at = readCoordinates(text);
+    if (!at) {
+      setProblem(
+        text.includes("goo.gl")
+          ? "Short links don't say where they lead. Open it, then copy the numbers instead."
+          : "No location found. It should look like 10.2968, 123.8936."
+      );
+    } else if (!isWithinCebu(at)) setProblem("That is outside Cebu.");
+    else {
+      onAdd(at);
+      setText("");
+      setProblem(null);
+    }
+  };
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        add();
+      }}
+    >
+      <Field label="Or paste a location" hint="Coordinates, or a full Google Maps link. In Google Maps, hold a spot (right-click on a computer) to see its numbers.">
+        <span className="flex gap-2">
+          <Input value={text} placeholder="10.2968, 123.8936" onChange={(event) => setText(event.target.value)} />
+          <Button type="submit" variant="outline" className="h-12" disabled={!text.trim()}>
+            Pin it
+          </Button>
+        </span>
+      </Field>
+      {problem && (
+        <p role="alert" className="mt-1 text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -405,7 +452,7 @@ export default function RouteEditor({
           </Group>
 
           <Group title={`Stops (${stops.length})`}>
-            <p className="text-sm text-muted-foreground">Tap the map to pin each stop, in travel order. Zoom in for an exact spot.</p>
+            <p className="text-sm text-muted-foreground">Tap the map to pin each stop, in travel order. Buildings and landmarks show up as you zoom in, and Satellite shows the street itself.</p>
             {points.length > 0 && (
               <ol className="divide-y rounded-lg border">
                 {named.points.map((point, index) => {
@@ -448,6 +495,12 @@ export default function RouteEditor({
                 })}
               </ol>
             )}
+            <PasteLocation
+              onAdd={(at) => {
+                addNew(at);
+                setFocus(at);
+              }}
+            />
             <details>
               <summary className="cursor-pointer py-2 text-sm font-semibold">Find an existing stop by name instead</summary>
               <div className="mt-2">

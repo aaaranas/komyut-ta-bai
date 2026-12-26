@@ -91,6 +91,10 @@ test("lets a researcher draw a route on the map, and only a researcher", async (
   await map.click({ position: { x: 60, y: 300 } });
   await expect(page.getByRole("button", { name: "Stop 2: Test Street" })).toBeVisible();
   await expect(page.getByText("2.0 km")).toBeVisible();
+  await page.getByLabel("Or paste a location").fill("https://www.google.com/maps/@10.2968,123.8936,17z");
+  await page.getByRole("button", { name: "Pin it" }).click();
+  await expect(page.getByRole("button", { name: "Stop 3: Test Street 2" })).toBeVisible();
+  await expect(page.getByText("4.0 km")).toBeVisible();
   await page.getByLabel("First trip").fill("00:00");
   await page.getByLabel("Last trip").fill("23:59");
   await page.getByLabel("Minutes between vehicles").fill("8");
@@ -102,7 +106,7 @@ test("lets a researcher draw a route on the map, and only a researcher", async (
   await page.reload();
   await expect(page.getByLabel("Route number")).toHaveValue("00X");
   await save.click();
-  await expect(page.getByText(/^Saved: Jeepney 00X · .* – Test Street$/)).toBeVisible();
+  await expect(page.getByText(/^Saved: Jeepney 00X · .* – Test Street 2$/)).toBeVisible();
 
   await page.goto("/routes");
   await expect(page.getByText(/Test Street/).first()).toBeVisible();
