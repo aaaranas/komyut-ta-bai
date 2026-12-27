@@ -45,14 +45,17 @@ async function sendFloodReport(page: Page, stop: string) {
   await expect(page.getByText("Pending", { exact: true }).first()).toBeVisible();
 }
 
-test("ships with MyBus, its fares, and its timetable", async ({ page }) => {
+test("ships with MyBus, its fares, and how often it runs", async ({ page }) => {
   const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   await page.goto(`/plan?from=mybus-anjo-world&to=mybus-sm-city-cebu&when=${day}T12:00`);
   await welcome(page, false);
   await expect(page.getByText("₱65").first()).toBeVisible();
+  // 20% off ₱65 and ₱45.
+  await expect(page.getByText("₱52 student, senior, PWD")).toBeVisible();
   await page.goto("/routes/mybus-2-northbound");
-  await expect(page.getByRole("heading", { name: "Departures from the first stop" })).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: /^6:20 AM$/ })).toBeVisible();
+  await expect(page.getByText("₱36 flat for students, senior citizens, and PWDs")).toBeVisible();
+  await expect(page.getByText(/every 20 min, 46 trips a day/)).toBeVisible();
+  await expect(page.getByText("6:20 AM")).toHaveCount(0);
 });
 
 test("ships with the Cebu BRT and charges its printed fare", async ({ page }) => {

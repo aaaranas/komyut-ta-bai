@@ -27,6 +27,18 @@ export function formatPeso(pesos: number): string {
   return `₱${amount.toLocaleString("en-PH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
+/** Who the discount is for, as shown beside a discounted fare. */
+export const DISCOUNT_FOR = "student, senior, PWD";
+
+/** e.g. "₱36 flat", "₱12 first 5 km + ₱2.12/km"; null for a free ride. */
+export function describeDiscountedFare(fare: Fare): string | null {
+  if (fare.kind === "flat") {
+    return fare.amount === 0 ? null : describeFare({ kind: "flat", amount: discountedFareForDistance(fare, 0) });
+  }
+  const rate = 1 - STATUTORY_DISCOUNT;
+  return describeFare({ ...fare, base_fare: fare.base_fare * rate, per_km: fare.per_km * rate });
+}
+
 /** e.g. "₱50 flat", "₱13 first 4 km + ₱1.80/km", "Free ride". */
 export function describeFare(fare: Fare): string {
   if (fare.kind === "flat") {

@@ -257,7 +257,7 @@ export const myBusRoutes: RouteRecord[] = [
     departures: [{ days: "Weekdays", times: every("09:00", "22:00", 30) }, { days: "Weekends", times: every("09:00", "23:00", 30) }],
     frequency: 30,
     duration: 30,
-    notes: "Pick-up and drop-off only. The poster prints times to 10:00 PM; the later weekend trips follow from its hours, every 30 minutes until 11:00 PM.",
+    notes: "Pick-up and drop-off only. Weekday trips end at 10:00 PM. Weekend trips run to 11:00 PM by the poster's hours, though it prints times only to 10:00 PM.",
   }),
 ];
 
