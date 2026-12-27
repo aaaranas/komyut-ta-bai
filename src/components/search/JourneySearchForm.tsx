@@ -51,6 +51,7 @@ export default function JourneySearchForm() {
         <span className="pointer-events-none absolute left-[19px] top-[30px] h-[calc(100%-60px)] w-0.5 bg-input" aria-hidden="true" />
         <div className="pl-3.5 pr-12">
           <StopCombobox
+            onRoute
             variant="bare"
             label="From"
             placeholder="From"
@@ -62,6 +63,7 @@ export default function JourneySearchForm() {
         <div className="ml-10 mr-12 border-t" />
         <div className="pl-3.5 pr-12">
           <StopCombobox
+            onRoute
             variant="bare"
             label="To"
             placeholder="To"

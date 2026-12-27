@@ -51,6 +51,12 @@ test("ships with the Cebu BRT and charges its printed fare", async ({ page }) =>
   await page.goto(`/plan?from=cbrt-it-park&to=cbrt-capitol&when=${day}T12:00`);
   await welcome(page, false);
   await expect(page.getByText("₱15.66").first()).toBeVisible();
+  // Trip search offers only stops on a route.
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "From" }).fill("no such place");
+  await expect(page.getByText("No stop on our routes matches.")).toBeVisible();
+  await page.getByRole("combobox", { name: "From" }).fill("cebu south bus terminal");
+  await expect(page.getByRole("option", { name: /^South Bus Terminal, CSBT/ })).toBeVisible();
   await page.goto("/routes");
   await page.getByRole("link", { name: /CIBUS Southbound/ }).first().click();
   await expect(page.getByRole("definition").filter({ hasText: "₱15 first 5 km + ₱2.65/km" })).toBeVisible();

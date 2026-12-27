@@ -74,6 +74,11 @@ export const allRoutes = (): Route[] => active.network.routes;
 /** Stops the planner can route to and from. */
 export const scopedStops = (): Stop[] => active.scopedStops;
 
+/** Stops where a trip can start or end: those on a route the planner uses. */
+export function servedStops(): Stop[] {
+  return active.scopedStops.filter((stop) => routesAt(stop.id).some((route) => scopeOf(route) !== "out"));
+}
+
 export function getStop(stopId: string): Stop | undefined {
   return active.stopsById.get(stopId);
 }
