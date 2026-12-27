@@ -119,6 +119,7 @@ export function normalizeRoute(record: RouteRecord): Route {
     stop_ids: [...record.stops]
       .sort((a, b) => a.sequence - b.sequence)
       .map((stop) => stop.stop_id),
+    ...(record.stop_km ? { stop_km: record.stop_km } : {}),
     fare: normalizeFare(record.fare, record.mode),
     duration_mins: record.duration_mins,
     direction: record.direction ?? "both_ways",
@@ -140,7 +141,8 @@ export function walkingMinutes(km: number): number {
 }
 
 /**
- * Walking links between nearby stops served by different routes, so the
+ * Walking links between nearby stops served by different routes, and from
+ * stops on no route to one that is, so the
  * separately-sourced networks (provincial, MyBus, jeepney) connect where
  * their stops sit side by side. Pairs already linked by a curated transfer
  * are skipped; curated notes are more useful than a generated estimate.
@@ -170,12 +172,12 @@ export function proximityTransfers(
     return left.size === right.size && [...left].every((id) => right.has(id));
   };
 
-  const served = stops.filter((stop) => routesAt.has(stop.id));
   const links: Transfer[] = [];
-  for (let i = 0; i < served.length; i++) {
-    for (let j = i + 1; j < served.length; j++) {
-      const a = served[i];
-      const b = served[j];
+  for (let i = 0; i < stops.length; i++) {
+    for (let j = i + 1; j < stops.length; j++) {
+      const a = stops[i];
+      const b = stops[j];
+      if (!routesAt.has(a.id) && !routesAt.has(b.id)) continue;
       // Cheap latitude prefilter: 0.0025° ≈ 280 m.
       if (Math.abs(a.lat - b.lat) > 0.0025) continue;
       const km = haversineKm(a, b);

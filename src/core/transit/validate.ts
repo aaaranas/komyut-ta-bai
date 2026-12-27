@@ -71,6 +71,10 @@ function checkRoute(route: RouteRecord, stops: Map<string, StopRecord>, line?: [
     if (sequences.has(sequence)) issues.push(error("broken_sequence", `${where} repeats sequence number ${sequence}.`));
     sequences.add(sequence);
   }
+  const km = route.stop_km;
+  if (km && (km.length !== route.stops.length || km[0] !== 0 || km.some((value, i) => i > 0 && !(value > km[i - 1])))) {
+    issues.push(error("invalid_distance", `${where} needs one distance per stop, starting at 0 and increasing.`));
+  }
   const fare = route.fare;
   if (!(fare.base_fare >= 0)) issues.push(error("invalid_fare", `${where} needs a base fare of zero or more.`));
   if ("per_km" in fare && !(fare.per_km >= 0)) issues.push(error("invalid_fare", `${where} needs a per-km fare of zero or more.`));

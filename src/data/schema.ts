@@ -62,6 +62,8 @@ export interface RouteRecord extends SourceFields {
   mode: Mode;
   operator: string;
   stops: { stop_id: string; sequence: number }[];
+  /** The operator's distance of each stop from the first, in km and in stop order. Fares use it instead of map distance. */
+  stop_km?: number[];
   fare: FareRecord;
   /** Total end-to-end travel time in minutes. */
   duration_mins: number;

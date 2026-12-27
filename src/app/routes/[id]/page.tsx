@@ -53,15 +53,16 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
 
       {unverified && (
         <p className="mt-4 max-w-prose text-sm text-muted-foreground">
-          <UnverifiedTag className="mr-1 text-sm" /> Imported from{" "}
-          {route.provenance.source_url ? (
-            <a href={route.provenance.source_url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-              an external source
-            </a>
-          ) : (
-            "an external source"
-          )}{" "}
-          without a field check. Stop positions are approximate and fares and times are estimates.
+          <UnverifiedTag className="mr-1 text-sm" /> Not checked in the field yet.
+          {!route.notes && " Stop positions, fares, and times may be approximate."}
+          {route.provenance.source_url && (
+            <>
+              {" "}
+              <a href={route.provenance.source_url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                See the source
+              </a>
+            </>
+          )}
         </p>
       )}
       {route.notes && <p className="mt-4 max-w-prose text-sm text-muted-foreground">{route.notes}</p>}

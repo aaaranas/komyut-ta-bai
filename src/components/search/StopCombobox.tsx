@@ -3,18 +3,19 @@
 import { Loader2, LocateFixed } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { StopKind } from "@/components/common/badges";
-import { HUB_STOP_TYPES, scopedStops } from "@/core/transit/catalog";
+import { HUB_STOP_TYPES, routesAt, scopedStops } from "@/core/transit/catalog";
 import { nearest } from "@/core/transit/geo";
 import type { Stop } from "@/core/transit/types";
 import { cn } from "@/lib/utils";
 
 type GeoState = "idle" | "loading" | "error";
 
-/** Terminals and ports first, so major hubs surface to the top. */
+/** Stops on a route first, then terminals and ports, then by name. */
 function byHubThenName(a: Stop, b: Stop): number {
   const aHub = HUB_STOP_TYPES.includes(a.type) ? 0 : 1;
   const bHub = HUB_STOP_TYPES.includes(b.type) ? 0 : 1;
-  return aHub - bHub || a.name.localeCompare(b.name);
+  const served = Number(routesAt(b.id).length > 0) - Number(routesAt(a.id).length > 0);
+  return served || aHub - bHub || a.name.localeCompare(b.name);
 }
 
 function matchStops(query: string): Stop[] {

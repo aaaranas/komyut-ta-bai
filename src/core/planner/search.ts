@@ -16,7 +16,7 @@ import {
   type Preference,
   type RetimeOutcome,
 } from "@/core/planner/types";
-import { discountedFareForDistance, fareForDistance } from "@/core/transit/fare";
+import { discountedFareForDistance, fareForDistance, toCentavo } from "@/core/transit/fare";
 import { nextBoarding } from "@/core/transit/service";
 
 /** Generated walking links may add at most this much walking per trip. */
@@ -295,8 +295,10 @@ function assemble(graph: TransitGraph, steps: Step[], departAt: number): Itinera
 
   for (const leg of legs) {
     if (leg.kind !== "ride") continue;
-    leg.fare = Math.round(fareForDistance(leg.route.fare, leg.km));
-    leg.discounted_fare = Math.round(discountedFareForDistance(leg.route.fare, leg.km));
+    // Fares over the operator's own distances are exact to the centavo; over map distances, to the peso.
+    const round = leg.route.stop_km ? toCentavo : Math.round;
+    leg.fare = round(fareForDistance(leg.route.fare, leg.km));
+    leg.discounted_fare = round(discountedFareForDistance(leg.route.fare, leg.km));
     leg.event_ids = [...new Set(leg.event_ids)];
   }
 

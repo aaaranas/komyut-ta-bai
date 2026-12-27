@@ -1,3 +1,4 @@
+import { cebuBrtGeometry, cebuBrtRoutes } from "@/data/cebu-brt";
 import type { RouteRecord } from "@/data/schema";
 
 /**
@@ -5,7 +6,7 @@ import type { RouteRecord } from "@/data/schema";
  * the stop files in this folder. docs/DATASET.md has a worked example.
  * Check with `npm run validate`.
  */
-export const routes: RouteRecord[] = [];
+export const routes: RouteRecord[] = [...cebuBrtRoutes];
 
 /** Road-following [lng, lat] lines by route id. Optional: without one, the map joins the stops. */
-export const routeGeometry: Record<string, [number, number][]> = {};
+export const routeGeometry: Record<string, [number, number][]> = { ...cebuBrtGeometry };

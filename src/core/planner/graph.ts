@@ -41,15 +41,20 @@ function pushEdge(adjacency: Map<string, Edge[]>, edge: Edge): void {
 
 /**
  * Adds directed hops along `order`, distributing the route's duration
- * across hops in proportion to great-circle distance.
+ * across hops in proportion to the operator's distances, or great-circle
+ * distance when there are none.
  */
 function addRideEdges(
   adjacency: Map<string, Edge[]>,
   route: Route,
   order: Stop[],
+  /** The operator's distances along `order`, when known. */
+  stopKm: number[] | undefined,
   keep: (stopId: string) => boolean
 ): void {
-  const hopKm = order.slice(1).map((stop, i) => haversineKm(order[i], stop));
+  const hopKm = order.slice(1).map((stop, i) => 
+    stopKm ? Math.abs(stopKm[i + 1] - stopKm[i]) : haversineKm(order[i], stop)
+  );
   const totalKm = hopKm.reduce((sum, km) => sum + km, 0);
   let offset = 0;
   hopKm.forEach((km, i) => {
@@ -97,9 +102,10 @@ export function buildGraph(network: Network, scope: GraphScope = EVERYTHING): Tr
       .map((id) => allStops.get(id))
       .filter((stop): stop is Stop => stop !== undefined);
     if (order.length < 2) continue;
-    addRideEdges(adjacency, route, order, keep);
+    const stopKm = route.stop_km?.length === order.length ? route.stop_km : undefined;
+    addRideEdges(adjacency, route, order, stopKm, keep);
     if (route.direction === "both_ways") {
-      addRideEdges(adjacency, route, [...order].reverse(), keep);
+      addRideEdges(adjacency, route, [...order].reverse(), stopKm && [...stopKm].reverse(), keep);
     }
   }
 

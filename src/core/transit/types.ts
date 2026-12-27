@@ -97,6 +97,8 @@ export interface Route {
   operator: string;
   /** Stops in travel order (the outbound order for both-way routes). */
   stop_ids: string[];
+  /** The operator's distance of each stop from the first, in km, when it is known. */
+  stop_km?: number[];
   fare: Fare;
   /** End-to-end in-vehicle time in minutes. */
   duration_mins: number;

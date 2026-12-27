@@ -213,6 +213,7 @@ export function parseRoutes(raw: unknown): {
         .map((stop) => stop.trim())
         .filter(Boolean)
         .map((stop_id, i) => ({ stop_id, sequence: i + 1 })),
+      ...(text(props, "stop_km") ? { stop_km: text(props, "stop_km").split(/[;,|]/).map(Number) } : {}),
       fare: readFare(props),
       duration_mins: num(props, "duration_mins") ?? NaN,
       frequency_mins: num(props, "headway_mins") ?? NaN,
@@ -277,6 +278,7 @@ export function toGeoJson({ stops, routes, geometry }: DatasetRecords): { stops:
             operator: route.operator,
             direction: route.direction ?? "both_ways",
             stop_ids: ordered.join(";"),
+            stop_km: route.stop_km?.join(";"),
             fare_base: route.fare.base_fare,
             fare_per_km: "per_km" in route.fare ? route.fare.per_km : undefined,
             fare_base_km: "base_km" in route.fare ? route.fare.base_km : undefined,

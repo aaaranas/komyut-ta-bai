@@ -53,6 +53,7 @@ Each direction is its own feature unless `direction` is `both_ways`.
 | `stop_ids` | yes | Stops in travel order, separated by `;` |
 | `fare_base` | yes | Pesos. A flat fare unless `fare_per_km` is set |
 | `fare_per_km`, `fare_base_km`, `fare_discounted` | no | Distance fares, and the discounted fare |
+| `stop_km` | no | The operator's distance of each stop from the first, in km, separated by `;`, starting at 0. Fares then use these instead of map distance |
 | `duration_mins`, `headway_mins` | yes | End-to-end minutes, and minutes between vehicles |
 | `first_trip`, `last_trip` | yes | `HH:MM`, 24-hour |
 | `direction` | no | `one_way` (default) or `both_ways` |
@@ -62,17 +63,25 @@ Each direction is its own feature unless `direction` is `both_ways`.
 | `verification_status`, `verified_date` | no | As for stops |
 | `line_source` | no | Written by exports: `stops` marks straight lines between stops. Clear it or set `traced` once the road is traced |
 
-Never fill in a fare, headway, or stop that has no source. Leave the record `unverified` and note what is missing. Cebu BRT is supported as a mode but has no records yet, and the app says so.
+Never fill in a fare, headway, or stop that has no source. Leave the record `unverified` and note what is missing. The Cebu BRT records follow this: names, order, hours, and fares come from the official posters, and the rest is marked as an estimate.
 
 ## Bundled dataset
 
-[`src/data/schema.ts`](../src/data/schema.ts) defines the authoring format. Edit `stops.ts`, `routes.ts`, or `transfers.ts`, then run `npm run validate` (`-- --verbose` lists every warning). Stops of different routes within 250 m are linked for walking automatically. Out-of-scope records are flagged, never deleted.
+[`src/data/schema.ts`](../src/data/schema.ts) defines the authoring format. Edit `stops.ts`, `routes.ts`, or `transfers.ts` (Cebu BRT is in `cebu-brt.ts`), then run `npm run validate` (`-- --verbose` lists every warning). Stops of different routes within 250 m are linked for walking automatically, and so is a stop on no route to one that is. Out-of-scope records are flagged, never deleted.
 
 The stops come from earlier field work, OpenStreetMap place names, and approximate positions. Ids starting with `cj-` were geocoded by name only: check them on a map before using them in a route.
 
+### Cebu BRT
+
+`cebu-brt.ts` holds the CIBUS route in both directions, transcribed from the route map and fare tables on the project's Facebook page. `cebu-brt.test.ts` checks all 324 printed fares. Both routes stay `unverified` until these are confirmed:
+
+- **Stop positions**, set along the road from the distances the fares imply and nearby landmarks. Check NUSTAR first: its fares put it 0.55 km from Il Corso, about half the distance to the resort.
+- **The streets between stops**, traced with OSRM.
+- **Minutes between buses (50) and trip time (40)**, from March 2026 press reports.
+
 ### Adding a route in code
 
-`src/data/routes.ts` starts empty. Each route is one object in the `routes` list. Replace every value below with what you recorded:
+Each route is one object in the `routes` list of `src/data/routes.ts`. Replace every value below with what you recorded:
 
 ```ts
 {

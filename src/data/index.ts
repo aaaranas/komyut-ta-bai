@@ -1,3 +1,4 @@
+import { cebuBrtStops } from "@/data/cebu-brt";
 import { importedStops } from "@/data/imported-stops";
 import { jeepneyStops } from "@/data/jeepney-stops";
 import { myBusStops } from "@/data/mybus-stops";
@@ -7,7 +8,7 @@ import { transfers } from "@/data/transfers";
 import type { RouteRecord, StopRecord, TransferRecord } from "@/data/schema";
 
 /** The dataset shipped with the app. Imported stops keep their "cj-" ids. */
-export const stopRecords: StopRecord[] = [...curatedStops, ...myBusStops, ...jeepneyStops, ...importedStops];
+export const stopRecords: StopRecord[] = [...curatedStops, ...cebuBrtStops, ...myBusStops, ...jeepneyStops, ...importedStops];
 
 export const routeRecords: RouteRecord[] = routes;
 

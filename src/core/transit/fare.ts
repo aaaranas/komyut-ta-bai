@@ -17,8 +17,14 @@ export function discountedFareForDistance(fare: Fare, km: number): number {
   return fareForDistance(fare, km) * (1 - STATUTORY_DISCOUNT);
 }
 
+/** Rounds to the centavo, half up; the small addition absorbs floating-point error. */
+export const toCentavo = (pesos: number): number => Math.round(pesos * 100 + 1e-6) / 100;
+
+/** "₱50", or "₱15.66" when there are centavos. */
 export function formatPeso(pesos: number): string {
-  return `₱${Math.round(pesos).toLocaleString("en-PH")}`;
+  const amount = toCentavo(pesos);
+  const digits = Number.isInteger(amount) ? 0 : 2;
+  return `₱${amount.toLocaleString("en-PH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
 /** e.g. "₱50 flat", "₱13 first 4 km + ₱1.80/km", "Free ride". */

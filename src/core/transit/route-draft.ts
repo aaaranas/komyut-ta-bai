@@ -213,6 +213,9 @@ export function applyDraft(
     retrieved_date: previous?.retrieved_date ?? today,
     verified_date: draft.verified ? draft.verified_date : today,
   };
+  // The operator's distances belong to the old stops in their old order.
+  const ordered = [...(previous?.stops ?? [])].sort((a, b) => a.sequence - b.sequence);
+  if (ordered.length !== sequence.length || ordered.some(({ stop_id }, i) => stop_id !== sequence[i].stop_id)) delete route.stop_km;
   const geometry = { ...current.geometry };
   delete geometry[id];
   if (line && line.length > 1) geometry[id] = line;

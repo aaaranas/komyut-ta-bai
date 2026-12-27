@@ -5,7 +5,7 @@ import { toGeoJson } from "../src/core/transit/geojson";
 const LAB = { "x-komyut-lab-key": "e2e-key" };
 const TRIP = "/plan?from=mybus-talisay-city-hall&to=mybus-sm-city-cebu";
 
-/** The app ships without routes. Trips are tested on invented ones, uploaded the way a researcher would. */
+/** The app ships with the Cebu BRT only. Other trips are tested on invented ones, uploaded the way a researcher would. */
 async function useTestRoutes(request: APIRequestContext) {
   const text = JSON.stringify(toGeoJson(TEST_DATASET).routes);
   const upload = await request.post("/api/lab/dataset", { headers: LAB, data: { mode: "merge", routes: { name: "test-routes.geojson", text } } });
@@ -45,15 +45,16 @@ async function sendFloodReport(page: Page, stop: string) {
   await expect(page.getByText("Pending", { exact: true }).first()).toBeVisible();
 }
 
-test("says routes are still being added when there are none", async ({ page }) => {
-  await page.goto("/");
+test("ships with the Cebu BRT and charges its printed fare", async ({ page }) => {
+  // Noon tomorrow: the BRT runs from 6 AM to 11 PM.
+  const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/plan?from=cbrt-it-park&to=cbrt-capitol&when=${day}T12:00`);
   await welcome(page, false);
-  await expect(page.getByText("Routes are still being added")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Find route" })).toBeDisabled();
-  for (const path of [TRIP, "/routes", "/map"]) {
-    await page.goto(path);
-    await expect(page.getByText("Routes are still being added")).toBeVisible();
-  }
+  await expect(page.getByText("₱15.66").first()).toBeVisible();
+  await page.goto("/routes");
+  await page.getByRole("link", { name: /CIBUS Southbound/ }).first().click();
+  await expect(page.getByRole("definition").filter({ hasText: "₱15 first 5 km + ₱2.65/km" })).toBeVisible();
+  await expect(page.getByText(/an estimate/).first()).toBeVisible();
 });
 
 test("lets a researcher draw a route on the map, and only a researcher", async ({ page, request }) => {
@@ -111,12 +112,12 @@ test("lets a researcher draw a route on the map, and only a researcher", async (
   await page.goto("/routes");
   await expect(page.getByText(/Test Street/).first()).toBeVisible();
   await page.goto("/lab/routes");
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("listitem").filter({ hasText: "00X" }).getByRole("button", { name: "Edit" }).click();
   await expect(page.getByText("This is the saved line.")).toBeVisible();
   await page.getByRole("button", { name: "All routes" }).click();
   await page.getByRole("button", { name: /^Delete Jeepney 00X/ }).click();
   await page.getByRole("button", { name: "Delete route" }).click();
-  await expect(page.getByText("None yet.")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "00X" })).toHaveCount(0);
 });
 
 test("shows Google traffic only when asked, and says when it fails", async ({ page }) => {

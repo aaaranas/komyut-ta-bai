@@ -29,6 +29,14 @@ describe("QGIS layers", () => {
     assert.equal(after.transfers.length, before.transfers.length);
   });
 
+  it("keeps the Cebu BRT distances and road lines", () => {
+    const { routes, geometry, issues } = parseRoutes(toGeoJson(BUNDLED_DATASET).routes);
+    const southbound = routes.find((r) => r.id === "cbrt-southbound");
+    assert.deepEqual(issues, []);
+    assert.deepEqual(southbound?.stop_km?.slice(0, 3), [0, 1.3, 2.15]);
+    assert.deepEqual(geometry["cbrt-southbound"], BUNDLED_DATASET.geometry["cbrt-southbound"]);
+  });
+
   it("reads QGIS mode names and MultiLineString", () => {
     const line = { type: "MultiLineString", coordinates: [[[123.9, 10.3], [123.9, 10.31]]] };
     const properties = { route_id: "B", name: "B", mode: "Cebu BRT", operator: "DOTr", stop_ids: "a; b", fare_base: 15, duration_mins: 9, headway_mins: 10, first_trip: "05:00", last_trip: "21:00", source_tier: 2, verification_status: "verified", verified_date: "2026/12/01" };
@@ -60,6 +68,21 @@ describe("dataset checks", () => {
     const report = validateDataset({ ...base, stops: [stop("a", 10.3), stop("b", 10.32)], routes: [] });
     assert.deepEqual(report.errors, []);
     assert.deepEqual(report.warnings.map((w) => w.code), ["no_routes"]);
+  });
+
+  it("refuses operator distances that don't match the stops", () => {
+    const check = (stop_km: number[]) =>
+      validateDataset({ ...base, stops: [stop("a", 10.3), stop("b", 10.32)], routes: [route("R", ["a", "b"], { stop_km })] }).errors.map((e) => e.code);
+    assert.deepEqual(check([0, 2]), []);
+    assert.deepEqual(check([0]), ["invalid_distance"]);
+    assert.deepEqual(check([0, 0]), ["invalid_distance"]);
+  });
+
+  it("links a stop on no route to one nearby that is", () => {
+    // 0.001° of latitude ≈ 111 m; × 1.3 at 4.5 km/h ≈ 1.93, so 2 minutes. "d" is as close to "c", but neither is on a route.
+    const stops = [stop("a", 10.3), stop("b", 10.32), stop("c", 10.301), stop("d", 10.302)];
+    const { transfers } = normalizeNetwork(stops, [route("R", ["a", "b"])], []);
+    assert.deepEqual(transfers.map((t) => [t.from_stop_id, t.to_stop_id, t.minutes]), [["a", "c", 2], ["a", "d", 4]]);
   });
 
   it("measures distance to a route line", () => {

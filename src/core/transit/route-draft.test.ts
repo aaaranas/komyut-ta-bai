@@ -156,4 +156,13 @@ describe("route drafts", () => {
     assert.equal(automaticName({ ...draft, code: "" }), "A – Peña Street");
     assert.equal(slug("  Sto. Niño / Colon "), "sto-nino-colon");
   });
+
+  it("keeps the operator's distances until the stops change", () => {
+    const { records, route_id } = save(draft);
+    const routes = records.routes.map((r) => ({ ...r, stop_km: [0, 1.2] }));
+    const edit = draftFromRoute(route_id, { stops: records.stops, routes })!;
+    const saved = (changed: RouteDraft) => save(changed, { ...records, routes }).records.routes[0].stop_km;
+    assert.deepEqual(saved({ ...edit, headway_mins: 9 }), [0, 1.2]);
+    assert.equal(saved({ ...edit, points: [...edit.points, at("C", 10.32)] }), undefined);
+  });
 });
