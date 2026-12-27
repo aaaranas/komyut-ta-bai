@@ -37,6 +37,7 @@ export default function LiveMap({ embedded = false }: { embedded?: boolean }) {
             mode: route.mode,
             color: MODE_CONFIG[route.mode].hex,
             traced: Boolean(traced),
+            both_ways: route.direction === "both_ways",
             coordinates: traced ?? stops.map((stop): [number, number] => [stop.lng, stop.lat]),
           };
         })
@@ -124,7 +125,7 @@ export default function LiveMap({ embedded = false }: { embedded?: boolean }) {
             </Link>
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Solid dots are verified, dashed rings are pending, plates are vehicles shared by riders at their nearest stop.{" "}
+            Solid dots are verified, dashed rings are pending, plates are vehicles shared by riders at their nearest stop. Arrows show which way each route runs.{" "}
             {modes.length > 0 ? "Dashed lines join stops where the exact road isn't traced yet." : "Routes are still being added."}
           </p>
         </>

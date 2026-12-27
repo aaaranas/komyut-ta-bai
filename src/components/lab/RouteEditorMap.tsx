@@ -9,6 +9,7 @@ import type { Line } from "@/core/transit/road-line";
 import type { DraftPoint } from "@/core/transit/route-draft";
 import { useMapTheme } from "@/hooks/useMapTheme";
 import { basemapStyle, casingColor, DEFAULT_BASEMAP_ID, MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM } from "@/lib/basemaps";
+import { addRouteArrowsBetweenStops, setArrowStops } from "@/lib/route-arrows";
 import type { StopRecord } from "@/data/schema";
 
 /** Fingers are less exact than the 6 px dots they aim at. */
@@ -27,6 +28,7 @@ interface Props {
   focus: LatLng | null;
   /** False: straight links, drawn dashed. */
   onRoad: boolean;
+  bothWays: boolean;
   onAddStop: (at: LatLng) => void;
   onPickStop: (id: string) => void;
   onTapLine: (at: LatLng) => void;
@@ -50,15 +52,15 @@ function pointMarker(point: DraftPoint, label: string, color: string, selected: 
   return element;
 }
 
-const lineFeature = (coordinates: Line, onRoad: boolean): GeoJSON.Feature => ({
+const lineFeature = (coordinates: Line, onRoad: boolean, bothWays: boolean): GeoJSON.Feature => ({
   type: "Feature",
-  properties: { road: onRoad },
+  properties: { road: onRoad, both_ways: bothWays },
   geometry: { type: "LineString", coordinates },
 });
 
 /** Tap an existing stop to use it, an empty place for a new stop, or the line to bend it. */
 export default function RouteEditorMap(props: Props) {
-  const { stops, points, selected, color, line, onRoad, focus } = props;
+  const { stops, points, selected, color, line, onRoad, bothWays, focus } = props;
   const container = useRef<HTMLDivElement>(null);
   const theme = useMapTheme();
   const [basemapId, setBasemapId] = useState(DEFAULT_BASEMAP_ID);
@@ -91,7 +93,7 @@ export default function RouteEditorMap(props: Props) {
     });
     // Not "load": that waits for every map tile, and pinning should work on a slow connection.
     next.once("style.load", () => {
-      next.addSource("draft", { type: "geojson", data: lineFeature([], true) });
+      next.addSource("draft", { type: "geojson", data: lineFeature([], true, false) });
       next.addSource("stops", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       next.addLayer({
         id: "draft-casing",
@@ -110,6 +112,7 @@ export default function RouteEditorMap(props: Props) {
           paint: { "line-color": live.current.color, "line-width": 5, ...(road ? {} : { "line-dasharray": [1.5, 1.5] }) },
         });
       }
+      addRouteArrowsBetweenStops(next, { id: "draft-arrows", source: "draft", markerPx: 28 });
       next.addLayer({
         id: "stops",
         type: "circle",
@@ -174,9 +177,13 @@ export default function RouteEditorMap(props: Props) {
 
   useEffect(() => {
     if (!map) return;
-    map.getSource<maplibregl.GeoJSONSource>("draft")?.setData(lineFeature(line, onRoad));
+    map.getSource<maplibregl.GeoJSONSource>("draft")?.setData(lineFeature(line, onRoad, bothWays));
     for (const id of ["draft-road", "draft-straight"]) map.setPaintProperty(id, "line-color", color);
-  }, [map, line, onRoad, color]);
+  }, [map, line, onRoad, bothWays, color]);
+
+  useEffect(() => {
+    if (map) setArrowStops(map, "draft-arrows", line, points.filter((point) => point.kind === "stop"), bothWays);
+  }, [map, line, points, bothWays]);
 
   useEffect(() => {
     if (!map) return;

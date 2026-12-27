@@ -361,6 +361,7 @@ export default function RouteEditor({
               color={color}
               line={line}
               onRoad={onRoad}
+              bothWays={draft.direction === "both_ways"}
               focus={focus}
               onAddStop={addNew}
               onPickStop={addExisting}

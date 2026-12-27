@@ -16,15 +16,19 @@ import {
   type MapTheme,
 } from "@/lib/basemaps";
 import { dotMarker, endpointMarker } from "@/lib/map-markers";
+import { addRouteArrowsBetweenStops, setArrowStops } from "@/lib/route-arrows";
 
-function addRouteLine(map: maplibregl.Map, stops: Stop[], color: string, theme: MapTheme, path?: [number, number][]) {
+/** Diameter of a stop between the two ends. */
+const STOP_PX = 9;
+
+function addRouteLine(map: maplibregl.Map, stops: Stop[], color: string, theme: MapTheme, bothWays: boolean, path?: [number, number][]) {
   // Prefer a road-following polyline; otherwise connect the stops.
   const isRoadPath = Boolean(path && path.length >= 2);
-  const coordinates = isRoadPath ? path! : stops.map((stop) => [stop.lng, stop.lat]);
+  const coordinates = isRoadPath ? path! : stops.map((stop): [number, number] => [stop.lng, stop.lat]);
   if (coordinates.length < 2) return;
   map.addSource("route-line", {
     type: "geojson",
-    data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } },
+    data: { type: "Feature", properties: { both_ways: bothWays }, geometry: { type: "LineString", coordinates } },
   });
   map.addLayer({
     id: "route-casing",
@@ -41,6 +45,8 @@ function addRouteLine(map: maplibregl.Map, stops: Stop[], color: string, theme: 
     // Dashed where only straight stop-to-stop links are known.
     paint: { "line-color": color, "line-width": 4.5, ...(isRoadPath ? {} : { "line-dasharray": [1.5, 1.2] }) },
   });
+  addRouteArrowsBetweenStops(map, { id: "route-arrows", source: "route-line", markerPx: STOP_PX });
+  setArrowStops(map, "route-arrows", coordinates, stops, bothWays);
 }
 
 interface RouteMapCanvasProps {
@@ -49,10 +55,12 @@ interface RouteMapCanvasProps {
   color: string;
   /** Optional road-following polyline; falls back to straight stop links. */
   path?: [number, number][];
+  /** One record covers both directions, so the arrows point each way. */
+  bothWays?: boolean;
   className?: string;
 }
 
-export default function RouteMapCanvas({ stops, color, path, className }: RouteMapCanvasProps) {
+export default function RouteMapCanvas({ stops, color, path, bothWays = false, className }: RouteMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const theme = useMapTheme();
   const [basemapId, setBasemapId] = useState(DEFAULT_BASEMAP_ID);
@@ -70,15 +78,16 @@ export default function RouteMapCanvas({ stops, color, path, className }: RouteM
 
     const markers = stops.map((stop, index) => {
       const isEnd = index === 0 || index === stops.length - 1;
-      const element = isEnd ? endpointMarker(index === 0 ? "origin" : "destination") : dotMarker(color, 11, false);
+      const element = isEnd ? endpointMarker(index === 0 ? "origin" : "destination") : dotMarker(color, STOP_PX, false);
       return new maplibregl.Marker({ element })
         .setLngLat([stop.lng, stop.lat])
         .setPopup(new maplibregl.Popup({ offset: 10 }).setText(`${stop.name}, ${stop.municipality}`))
         .addTo(map);
     });
 
-    map.on("load", () => {
-      addRouteLine(map, stops, color, theme, path);
+    // Not "load": that waits for every map tile, and the route should show on a slow connection.
+    map.once("style.load", () => {
+      addRouteLine(map, stops, color, theme, bothWays, path);
       if (stops.length > 0) {
         const bounds = new maplibregl.LngLatBounds();
         for (const stop of stops) bounds.extend([stop.lng, stop.lat]);
@@ -92,7 +101,7 @@ export default function RouteMapCanvas({ stops, color, path, className }: RouteM
       markers.forEach((marker) => marker.remove());
       map.remove();
     };
-  }, [stops, color, path, basemapId, theme]);
+  }, [stops, color, path, bothWays, basemapId, theme]);
 
   return (
     <div className={`relative ${className ?? "h-full w-full"}`}>

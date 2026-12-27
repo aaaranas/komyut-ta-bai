@@ -13,10 +13,12 @@ export default function RouteMap({
   stops,
   color,
   path,
+  bothWays,
 }: {
   stops: Stop[];
   color: string;
   path?: [number, number][];
+  bothWays?: boolean;
 }) {
-  return <RouteMapCanvas stops={stops} color={color} path={path} />;
+  return <RouteMapCanvas stops={stops} color={color} path={path} bothWays={bothWays} />;
 }

@@ -19,6 +19,7 @@ import {
   type TrafficSession,
 } from "@/lib/google-traffic";
 import { dotMarker, plateMarker } from "@/lib/map-markers";
+import { addRouteArrows } from "@/lib/route-arrows";
 
 export interface MapLine {
   id: string;
@@ -26,6 +27,8 @@ export interface MapLine {
   color: string;
   /** Follows a traced road line rather than straight stop-to-stop links. */
   traced: boolean;
+  /** One record covers both directions. */
+  both_ways: boolean;
   coordinates: [number, number][];
 }
 
@@ -63,6 +66,9 @@ function popup(marker: LiveMarker, open: (href: string) => void): HTMLElement {
   }
   return root;
 }
+
+/** One-way lines sit this far to their right, so the two directions of a route run side by side. */
+const ONE_WAY_OFFSET = 2.5;
 
 const OPTIONS = trafficAvailable ? [...BASEMAPS, TRAFFIC_BASEMAP] : BASEMAPS;
 
@@ -129,7 +135,8 @@ export default function LiveMapCanvas({
     next.on("moveend", () => {
       camera.current = { center: next.getCenter(), zoom: next.getZoom() };
     });
-    next.on("load", () => {
+    // Not "load": that waits for every map tile, and routes should show on a slow connection.
+    next.once("style.load", () => {
       next.addSource("routes", {
         type: "geojson",
         data: {
@@ -151,12 +158,14 @@ export default function LiveMapCanvas({
           paint: {
             "line-color": ["get", "color"],
             "line-width": traced ? 3.5 : 2,
+            "line-offset": ["case", ["get", "both_ways"], 0, ONE_WAY_OFFSET],
             // Lighter over traffic, so the road colors stay readable.
             "line-opacity": traffic ? 0.4 : traced ? 0.9 : 0.55,
             ...(traced ? {} : { "line-dasharray": [2, 2] }),
           },
         });
       }
+      addRouteArrows(next, { id: "routes-arrows", source: "routes", offset: ONE_WAY_OFFSET, opacity: traffic ? 0.6 : 1 });
       next.addSource("stops", {
         type: "geojson",
         data: {
@@ -217,13 +226,10 @@ export default function LiveMapCanvas({
 
   useEffect(() => {
     if (!map) return;
-    for (const traced of [false, true]) {
-      map.setFilter(traced ? "routes-traced" : "routes-linked", [
-        "all",
-        ["==", ["get", "traced"], traced],
-        ["!", ["in", ["get", "mode"], ["literal", hidden]]],
-      ]);
-    }
+    const shown: maplibregl.ExpressionSpecification = ["!", ["in", ["get", "mode"], ["literal", hidden]]];
+    map.setFilter("routes-linked", ["all", ["==", ["get", "traced"], false], shown]);
+    map.setFilter("routes-traced", ["all", ["==", ["get", "traced"], true], shown]);
+    map.setFilter("routes-arrows", shown);
   }, [map, hidden]);
 
   useEffect(() => {

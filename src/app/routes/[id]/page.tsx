@@ -72,8 +72,8 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
           <RouteFacts route={route} />
           <RouteSchedule service={route.service} />
           <RouteLiveStatus route={route} />
-          <div className="mt-8 h-72 overflow-hidden rounded-lg border">
-            <RouteMap stops={orderedStops} color={mode.hex} path={getRouteGeometry(route.id)} />
+          <div className="mt-8 h-96 overflow-hidden rounded-lg border">
+            <RouteMap stops={orderedStops} color={mode.hex} path={getRouteGeometry(route.id)} bothWays={route.direction === "both_ways"} />
           </div>
         </div>
 

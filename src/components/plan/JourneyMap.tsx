@@ -10,6 +10,7 @@ import type { Stop } from "@/core/transit/types";
 import { useMapTheme } from "@/hooks/useMapTheme";
 import { casingColor, DEFAULT_BASEMAP_ID, basemapStyle } from "@/lib/basemaps";
 import { dotMarker, endpointMarker } from "@/lib/map-markers";
+import { addRouteArrows } from "@/lib/route-arrows";
 import { CATEGORY_CONFIG, MODE_CONFIG } from "@/lib/presentation";
 import { partialLine } from "@/lib/partial-line";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,8 @@ export default function JourneyMap({
     const markers: maplibregl.Marker[] = [];
     let frame = 0;
 
-    map.on("load", () => {
+    // Not "load": that waits for every map tile, and the trip should show on a slow connection.
+    map.once("style.load", () => {
       const paths: [number, number][][] = [];
       itinerary.legs.forEach((leg, index) => {
         const path: Stop[] =
@@ -95,6 +97,7 @@ export default function JourneyMap({
             ...(isWalk ? { "line-dasharray": [0.5, 1.8] } : {}),
           },
         });
+        if (!isWalk) addRouteArrows(map, { id: `leg-${index}-arrows`, source: `leg-${index}` });
       });
 
       const origin = itinerary.legs[0].from;
