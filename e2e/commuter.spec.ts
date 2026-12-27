@@ -45,6 +45,16 @@ async function sendFloodReport(page: Page, stop: string) {
   await expect(page.getByText("Pending", { exact: true }).first()).toBeVisible();
 }
 
+test("ships with MyBus, its fares, and its timetable", async ({ page }) => {
+  const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/plan?from=mybus-anjo-world&to=mybus-sm-city-cebu&when=${day}T12:00`);
+  await welcome(page, false);
+  await expect(page.getByText("₱65").first()).toBeVisible();
+  await page.goto("/routes/mybus-2-northbound");
+  await expect(page.getByRole("heading", { name: "Departures from the first stop" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: /^6:20 AM$/ })).toBeVisible();
+});
+
 test("ships with the Cebu BRT and charges its printed fare", async ({ page }) => {
   // Noon tomorrow: the BRT runs from 6 AM to 11 PM.
   const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);

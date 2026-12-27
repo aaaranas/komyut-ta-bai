@@ -67,7 +67,7 @@ Never fill in a fare, headway, or stop that has no source. Leave the record `unv
 
 ## Bundled dataset
 
-[`src/data/schema.ts`](../src/data/schema.ts) defines the authoring format. Edit `stops.ts`, `routes.ts`, or `transfers.ts` (Cebu BRT is in `cebu-brt.ts`), then run `npm run validate` (`-- --verbose` lists every warning). Stops of different routes within 250 m are linked for walking automatically, and so is a stop on no route to one that is. Out-of-scope records are flagged, never deleted.
+[`src/data/schema.ts`](../src/data/schema.ts) defines the authoring format. Edit `stops.ts`, `routes.ts`, or `transfers.ts` (Cebu BRT is in `cebu-brt.ts`, MyBus in `mybus.ts`), then run `npm run validate` (`-- --verbose` lists every warning). Stops of different routes within 250 m are linked for walking automatically, and so is a stop on no route to one that is. Out-of-scope records are flagged, never deleted.
 
 The stops come from earlier field work, OpenStreetMap place names, and approximate positions. Ids starting with `cj-` were geocoded by name only: check them on a map before using them in a route.
 
@@ -78,6 +78,15 @@ The stops come from earlier field work, OpenStreetMap place names, and approxima
 - **Stop positions**, set along the road from the distances the fares imply and nearby landmarks. Check NUSTAR first: its fares put it 0.55 km from Il Corso, about half the distance to the resort.
 - **The streets between stops**, traced with OSRM.
 - **Minutes between buses (50) and trip time (40)**, from March 2026 press reports.
+
+### MyBus
+
+`mybus.ts` holds Routes 1, 1B, 2, 3, and 4 in both directions and the free SM Seaside – Labangon loop, transcribed from the operator's daily schedule posters: stop names and order, fares, and every departure time. `mybus.test.ts` checks the fares, stop counts, and trip counts, and that every stop is within 20 m of the road of each route that uses it. All stay `unverified` until these are confirmed:
+
+- **Stop positions**, from OpenStreetMap bus stops and named places in [Overture Maps](https://overturemaps.org) (release 2026-12-16), moved onto the road. Check the ones marked `estimated` first: Dr. Uy, Carmen, Linao, V. Rama, Subangdaku Flyover, Ngohiong Express, and the airport departure curb.
+- **The streets between stops**, traced with OSRM. Leaving SM Seaside toward the port, Route 1 makes a U-turn on the coastal road because the map bans the left turn out of F. Vestil Street.
+- **Trip time**, assumed at 15 km/h.
+- **Parkmall on Route 1 toward SM Seaside**: the poster marks it with an asterisk it doesn't explain and leaves it out of that direction's title, so the route skips it.
 
 ### Adding a route in code
 

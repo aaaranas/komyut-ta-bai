@@ -198,8 +198,8 @@ export default function PlanView() {
                 <LegTimeline itinerary={shown} />
               </div>
               <p className="mt-8 max-w-prose text-xs leading-relaxed text-muted-foreground">
-                Times are estimates. Waits assume half the usual time between vehicles. Changes come from verified
-                reports and from ride times other commuters shared.
+                Times are estimates. Waits follow the printed timetable, or assume half the usual time between vehicles
+                where there is none. Changes come from verified reports and from ride times other commuters shared.
               </p>
             </>
           )}

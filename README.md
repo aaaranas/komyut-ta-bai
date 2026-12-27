@@ -33,7 +33,7 @@ It is the software artifact for the thesis *“Komyut ta Bai: A Participatory Se
 - **Route maker** (`/lab/routes`, researchers only) — pin stops on a map, and the line follows the road between them.
 - **Research console** (`/lab`) — dataset import and snapshots, account review, pilot testers, labels, field rides, rule comparison, sensitivity analysis, CSV exports, an action log, and replay scenarios.
 
-**Not there yet:** the only routes are **Cebu BRT** northbound and southbound, with stop positions, headway, and trip time still to confirm ([details](docs/DATASET.md#cebu-brt)). Jeepney, bus, and other routes are [added by hand](docs/DATASET.md). Notifications arrive only while the app is open.
+**Not there yet:** the only routes are **Cebu BRT** and **MyBus**, with stop positions and trip times still to confirm ([Cebu BRT](docs/DATASET.md#cebu-brt), [MyBus](docs/DATASET.md#mybus)). Jeepney, provincial bus, and other routes are [added by hand](docs/DATASET.md). Notifications arrive only while the app is open.
 
 ## Tech stack
 

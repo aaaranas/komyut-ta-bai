@@ -70,8 +70,18 @@ export function nextBoarding(
 
 /** Typical headway at a given absolute time, used to size full-vehicle waits. */
 export function headwayAt(route: Route, at: number, departDow: number): number {
-  if (route.service.kind === "scheduled") return 60;
   const dayType = dayTypeOf(departDow + Math.floor(at / MINUTES_PER_DAY));
+  if (route.service.kind === "scheduled") {
+    // The gap between the departures around this time.
+    const times = route.service.departures
+      .filter((set) => set.days.includes(dayType))
+      .flatMap((set) => set.times.map(parseClock))
+      .sort((a, b) => a - b);
+    if (times.length < 2) return 60;
+    const next = times.findIndex((time) => time > at % MINUTES_PER_DAY);
+    const i = next === -1 ? times.length - 1 : Math.max(1, next);
+    return times[i] - times[i - 1];
+  }
   const window =
     route.service.windows.find((candidate) => candidate.days.includes(dayType)) ??
     route.service.windows[0];
@@ -89,11 +99,15 @@ export function serviceHours(route: Route): string {
   return `${starts[0]}–${ends[ends.length - 1]}`;
 }
 
-/** Headway summary for display, e.g. "every 10 min". */
+/** Headway summary for display, e.g. "every 10 min" or "every 5–20 min, 71 trips a day". */
 export function headwaySummary(route: Route): string {
   if (route.service.kind === "scheduled") {
-    const count = route.service.departures[0]?.times.length ?? 0;
-    return `${count} scheduled trips`;
+    const times = (route.service.departures[0]?.times ?? []).map(parseClock).sort((a, b) => a - b);
+    const trips = `${times.length} ${times.length === 1 ? "trip" : "trips"} a day`;
+    const gaps = times.slice(1).map((time, i) => time - times[i]);
+    if (gaps.length === 0) return trips;
+    const [least, most] = [Math.min(...gaps), Math.max(...gaps)];
+    return `every ${least === most ? least : `${least}–${most}`} min, ${trips}`;
   }
   const labels = [...new Set(route.service.windows.map((w) => w.headway_label))];
   return labels.join(" / ");

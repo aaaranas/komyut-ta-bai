@@ -26,8 +26,9 @@ export function routeCode(route: Route): string {
   if (route.code) return route.code;
   const jeepney = /^Jeepney (\w+)/.exec(route.name);
   if (jeepney && /\d/.test(jeepney[1])) return jeepney[1].toUpperCase();
-  const mybus = /^MyBus Route (\d+)/.exec(route.name);
+  const mybus = /^MyBus Route (\d+[A-Z]?)/.exec(route.name);
   if (mybus) return `R${mybus[1]}`;
+  if (route.name.startsWith("MyBus Free Ride")) return "Free";
   if (route.name.startsWith("e-Jeepney")) return "e-Jeep";
   if (route.name.startsWith("Beep")) return "Beep";
   if (route.operator.startsWith("Ceres")) return "Ceres";
@@ -43,7 +44,7 @@ export function routeTitle(route: Route): string {
   }
   return route.name
     .replace(/^Jeepney \w+\s*(·\s*)?/, "")
-    .replace(/^MyBus Route \d+\s*·\s*/, "")
+    .replace(/^MyBus (Route \d+[A-Z]?|Free Ride)\s*·\s*/, "")
     .replace(/^e-Jeepney\s*·\s*/, "")
     .replace(/^(Ceres Bus|V-hire|Beep)\s+/, "")
     .replace(/\s+Ferry$/, "")

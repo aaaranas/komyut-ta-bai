@@ -91,7 +91,9 @@ export default function RouteMapCanvas({ stops, color, path, bothWays = false, c
       if (stops.length > 0) {
         const bounds = new maplibregl.LngLatBounds();
         for (const stop of stops) bounds.extend([stop.lng, stop.lat]);
-        map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+        for (const point of path ?? []) bounds.extend(point);
+        // Clear of the map switch above, the zoom buttons on the right, and the credit below.
+        map.fitBounds(bounds, { padding: { top: 72, right: 64, bottom: 52, left: 40 }, maxZoom: 14, duration: 0 });
       } else {
         map.fitBounds(METRO_CEBU_BOUNDS, { padding: 20, duration: 0 });
       }

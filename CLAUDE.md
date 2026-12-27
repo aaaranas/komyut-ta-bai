@@ -10,7 +10,7 @@ Thesis prototype: multimodal trip planner for **Metro Cebu** with participatory 
 - Persistence, identity, and network calls live in `src/server/`; route handlers in `src/app/api/` stay thin.
 - Policy numbers (thresholds θ_pub/θ_exp/θ_block, αₖ, decay, travel-time support) live only in `src/core/sensing/policy.ts`. Rainfall thresholds live in `src/core/hazards/rainfall.ts`.
 - Never invent data: fares, routes, stops, and schedules come only from `src/data/`. Out-of-scope records are flagged by `src/core/transit/scope.ts`, never deleted.
-- `src/data/routes.ts` is filled by hand by the author. Don't generate or import routes, except ones the author hands over with a source (Cebu BRT, in `src/data/cebu-brt.ts`). Tests use the invented routes in `src/core/transit/fixture.ts`.
+- `src/data/routes.ts` is filled by hand by the author. Don't generate or import routes, except ones the author hands over with a source (Cebu BRT in `src/data/cebu-brt.ts`, MyBus in `src/data/mybus.ts`). Tests use the invented routes in `src/core/transit/fixture.ts`.
 - Every map that draws a route shows its direction with arrows from `src/lib/route-arrows.ts`, as well as its stops.
 - A forecast (Open-Meteo) must never close an edge; only verified reports or official observations can. Manual official records are labeled "official (manual)", never "live".
 - Before calling a phase done, run: `npm test`, `npm run typecheck`, `npm run lint`, `npm run validate`, `npm run build`, then `npm run e2e`.
