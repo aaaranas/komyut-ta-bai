@@ -38,7 +38,6 @@
 
   --live: #13703f;
   --warn: #8a5000;
-  --warn-soft: #fff4d9;
   --forecast: #2b5f9e;
 
   --glide: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -70,7 +69,6 @@
 
   --live: #46d48a;
   --warn: #ffc45c;
-  --warn-soft: rgb(255 196 92 / 0.1);
   --forecast: #8dbbf0;
 }
 
@@ -97,7 +95,6 @@
   --color-ring: var(--ring);
   --color-live: var(--live);
   --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
   --color-forecast: var(--forecast);
 
   --font-sans: var(--font-overpass), ui-sans-serif, system-ui, sans-serif;

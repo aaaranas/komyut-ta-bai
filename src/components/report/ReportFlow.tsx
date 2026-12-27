@@ -165,7 +165,7 @@ export default function ReportFlow() {
   if (receipt) {
     const status = receipt.event_status;
     return (
-      <div className="mt-8 rounded-xl border bg-card p-5">
+      <div className="mt-8">
         <StatusLabel status={status} />
         <h2 className="mt-3 text-xl font-bold leading-tight tracking-tight">
           {status === "withdrawn" ? "Report withdrawn" : "Report sent"}
@@ -197,7 +197,7 @@ export default function ReportFlow() {
 
   if (account?.suspended) {
     return (
-      <p className="mt-6 rounded-lg border p-4 text-base">
+      <p className="mt-6 text-base">
         This account can&apos;t send reports while the researcher reviews it. You can still plan trips.
       </p>
     );
@@ -206,7 +206,7 @@ export default function ReportFlow() {
   return (
     <div>
       {account?.tester && (
-        <label className="mt-6 block rounded-lg border border-dashed border-foreground p-4 text-sm">
+        <label className="mt-6 block text-sm">
           <span className="font-semibold">Test mode.</span> Your reports go to the study only and are never public.
           <span className="mt-3 block font-medium">Script reference, e.g. T-001</span>
           <Input value={testRef} maxLength={40} onChange={(event) => setTestRef(event.target.value)} className="mt-1 h-11" />

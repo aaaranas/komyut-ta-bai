@@ -1,6 +1,5 @@
 import PageTitle from "@/components/common/PageTitle";
 import type { Metadata } from "next";
-import { TriangleAlert } from "lucide-react";
 import { Suspense } from "react";
 import { ContributionGate } from "@/components/auth/Identity";
 import ReportFlow from "@/components/report/ReportFlow";
@@ -15,10 +14,7 @@ export default function ReportPage() {
       <PageTitle>Report a problem</PageTitle>
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">
         Your report is checked against others before it changes anyone&apos;s route. You can withdraw it any time.
-      </p>
-      <p className="mt-4 flex max-w-prose gap-3 rounded-lg bg-warn-soft px-4 py-3 text-sm">
-        <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden="true" />
-        Don&apos;t report while driving or in danger. Get somewhere safe first, and never go to a flooded place to check.
+        Don&apos;t report while driving or in danger, and never go to a flooded place to check.
       </p>
       <Suspense fallback={null}>
         <ContributionGate>

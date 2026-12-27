@@ -30,7 +30,7 @@ function Notice({ tone, children }: { tone: "neutral" | "warn"; children: React.
     <p
       className={cn(
         "text-sm",
-        tone === "warn" && "rounded-lg bg-warn-soft px-3 py-2.5 font-medium",
+        tone === "warn" && "font-medium text-warn",
         tone === "neutral" && "text-muted-foreground"
       )}
     >

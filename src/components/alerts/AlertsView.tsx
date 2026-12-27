@@ -92,7 +92,7 @@ export default function AlertsView() {
         </Button>
       </div>
       {snapshot?.storage === "temporary" && (
-        <p className="mt-4 rounded-lg bg-warn-soft px-3 py-2.5 text-sm">
+        <p className="mt-1 text-sm text-muted-foreground">
           Reports on this server are kept in temporary storage and may reset when it restarts.
         </p>
       )}

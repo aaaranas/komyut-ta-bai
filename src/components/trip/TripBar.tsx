@@ -40,7 +40,7 @@ export default function TripBar() {
         </div>
       )}
       {message && (
-        <div className="border-t bg-muted" role="status">
+        <div className="border-t" role="status">
           <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-1.5">
             <p className="flex-1 text-sm">{message}</p>
             <Button size="icon" variant="ghost" aria-label="Dismiss" onClick={dismissMessage}>

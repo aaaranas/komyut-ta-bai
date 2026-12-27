@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 
 export function DevModeChip({ className }: { className?: string }) {
   return (
-    <p className={cn("rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground", className)}>
-      <span className="font-semibold text-foreground">Dev mode.</span> Google sign-in isn&apos;t configured on this
+    <p className={cn("max-w-prose text-sm text-muted-foreground", className)}>
+      Dev mode. Google sign-in isn&apos;t configured on this
       server, so contributions use this device&apos;s pseudonym.
     </p>
   );
@@ -89,7 +89,7 @@ export function ContributionGate({ children, compact = false }: { children: Reac
 
   if (step === null) return <>{children}</>;
   return (
-    <div className={cn("rounded-lg border p-4", compact ? "mt-3" : "mt-6")}>
+    <div className={compact ? "mt-3" : "mt-8"}>
       <p className="text-base font-semibold">{step.title}</p>
       <p className="mb-3 mt-1 max-w-prose text-sm text-muted-foreground">{step.text}</p>
       {step.action}

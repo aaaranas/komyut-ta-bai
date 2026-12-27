@@ -265,7 +265,7 @@ export default function LabConsole() {
 
   return (
     <div>
-      <p className="mt-4 max-w-prose rounded-lg bg-warn-soft px-3 py-2.5 text-sm">
+      <p className="mt-1 max-w-prose text-sm text-muted-foreground">
         {identity?.mode === "google"
           ? "Signed in as a researcher (KOMYUT_RESEARCHER_EMAILS). "
           : "Dev mode: Google sign-in isn't configured, so the lab is gated only by KOMYUT_LAB_KEY when it is set. "}

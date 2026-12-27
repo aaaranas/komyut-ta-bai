@@ -18,7 +18,7 @@ export default function InterestPage() {
       {open ? (
         <InterestForm />
       ) : (
-        <p className="mt-6 rounded-lg border p-4 text-base">
+        <p className="mt-4 text-base">
           Sign-ups are not open yet. They open once the study has ethics clearance.
         </p>
       )}

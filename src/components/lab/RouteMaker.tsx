@@ -112,20 +112,20 @@ export default function RouteMaker() {
       </p>
 
       {data.storage === "temporary" && (
-        <p className="mt-4 rounded-lg bg-warn-soft px-3 py-2.5 text-sm">
+        <p className="mt-4 max-w-prose text-sm">
           <strong>Routes saved now can disappear.</strong> This server has no database, so its storage is cleared when it
           restarts. Set <code>DATABASE_URL</code> before you make real routes.
         </p>
       )}
       {data.frozen && (
-        <p className="mt-4 rounded-lg bg-warn-soft px-3 py-2.5 text-sm">
+        <p className="mt-4 max-w-prose text-sm">
           The dataset is frozen for the evaluation, so routes can&apos;t be changed. Unfreeze it in the research console, under Dataset.
         </p>
       )}
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
       {saved && saved.route_id === savedId && (
-        <div role="status" className="mt-4 rounded-lg border bg-card p-4">
+        <div role="status" className="mt-6">
           <p className="font-semibold">Saved: {saved.name}</p>
           {saved.warnings.length > 0 && (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
@@ -148,8 +148,8 @@ export default function RouteMaker() {
       )}
 
       {waiting && !data.frozen && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border p-4">
-          <p className="min-w-0 flex-1 text-sm">You have an unfinished route on this device.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="w-full text-sm">You have an unfinished route on this device.</p>
           <Button onClick={() => router.push("/lab/routes?editing")}>Continue it</Button>
           <Button
             variant="outline"

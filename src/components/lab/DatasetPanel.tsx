@@ -156,7 +156,7 @@ export default function DatasetPanel() {
           </Button>
         </div>
         {result && (
-          <div className="mt-4 rounded-lg border p-4" role="status">
+          <div className="mt-5" role="status">
             <p className="text-sm font-semibold">
               {result.stored
                 ? "Stored. Activate it below to use it in the app."

@@ -52,7 +52,7 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
       </div>
 
       {unverified && (
-        <p className="mt-4 max-w-prose rounded-lg bg-warn-soft px-3 py-2.5 text-sm">
+        <p className="mt-4 max-w-prose text-sm text-muted-foreground">
           <UnverifiedTag className="mr-1 text-sm" /> Imported from{" "}
           {route.provenance.source_url ? (
             <a href={route.provenance.source_url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
