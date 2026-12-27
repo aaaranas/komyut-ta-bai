@@ -10,6 +10,15 @@ export default function Home() {
         <LiveNow />
         <SavedTrips />
       </div>
+      <footer className="mx-auto mt-12 w-full max-w-6xl px-4 text-sm text-muted-foreground md:px-6">
+        Built by{" "}
+        <a
+          href="https://andre-milan-aranas.vercel.app"
+          className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
+        >
+          Andre Milan Arañas
+        </a>
+      </footer>
     </main>
   );
 }
