@@ -1,4 +1,4 @@
-import Board from "@/components/common/Board";
+import PageTitle from "@/components/common/PageTitle";
 import type { Metadata } from "next";
 import { TriangleAlert } from "lucide-react";
 import { Suspense } from "react";
@@ -12,11 +12,11 @@ export const metadata: Metadata = {
 export default function ReportPage() {
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-8">
-      <Board>Report a problem</Board>
+      <PageTitle>Report a problem</PageTitle>
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">
         Your report is checked against others before it changes anyone&apos;s route. You can withdraw it any time.
       </p>
-      <p className="mt-4 flex max-w-prose gap-3 rounded-lg bg-warn-soft px-4 py-3 text-base font-medium">
+      <p className="mt-4 flex max-w-prose gap-3 rounded-lg bg-warn-soft px-4 py-3 text-sm">
         <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden="true" />
         Don&apos;t report while driving or in danger. Get somewhere safe first, and never go to a flooded place to check.
       </p>

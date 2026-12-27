@@ -207,7 +207,7 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
       if (segments.length === 0 && !deviation) continue;
       accepted += (await api.submitTrace({ route_id: route.id, segments, quality, deviation })).accepted;
     }
-    if (accepted > 0) setMessage(`Shared ${accepted} stop-to-stop time${accepted === 1 ? "" : "s"}. Salamat, bai!`);
+    if (accepted > 0) setMessage(`Shared ${accepted} stop-to-stop time${accepted === 1 ? "" : "s"}. Thank you.`);
   }, [canContribute]);
 
   const end = useCallback(async () => {

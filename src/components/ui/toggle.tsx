@@ -17,7 +17,7 @@ export function Toggle({
   return (
     <label className="flex min-h-14 cursor-pointer items-start justify-between gap-5 py-3 has-disabled:cursor-default has-disabled:opacity-60">
       <span>
-        <span className="block text-base font-semibold">{title}</span>
+        <span className="block text-base font-medium">{title}</span>
         <span className="mt-0.5 block text-sm text-muted-foreground">{description}</span>
       </span>
       <span className="relative mt-0.5 inline-flex h-7 w-12 shrink-0">
@@ -27,11 +27,11 @@ export function Toggle({
           checked={checked}
           disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
-          className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-full border-2 border-muted-foreground bg-background checked:border-foreground checked:bg-foreground"
+          className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-full bg-muted-foreground/70 transition-colors checked:bg-foreground"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-1.5 top-1.5 size-4 rounded-full bg-muted-foreground transition-transform duration-300 ease-[var(--spring)] peer-checked:translate-x-5 peer-checked:bg-background"
+          className="pointer-events-none absolute left-1 top-1 size-5 rounded-full bg-white shadow-sm transition-transform duration-150 peer-checked:translate-x-5 dark:peer-checked:bg-background"
         />
       </span>
     </label>

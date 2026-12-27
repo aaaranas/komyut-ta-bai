@@ -1,6 +1,6 @@
 "use client";
 
-import Board from "@/components/common/Board";
+import PageTitle from "@/components/common/PageTitle";
 import { ArrowLeft, Bookmark, BookmarkCheck, SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -116,10 +116,9 @@ export default function PlanView() {
 
       <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:gap-12">
         <div>
-          <Board>
-            <span className="block text-sm">{origin?.name ?? "Unknown stop"}</span>
-            to {destination?.name ?? "unknown stop"}
-          </Board>
+          <PageTitle>
+            {origin?.name ?? "Unknown stop"} to {destination?.name ?? "unknown stop"}
+          </PageTitle>
           <p className="mt-1.5 text-sm tabular-nums text-muted-foreground">
             {dateLabel}, {formatClock(request.depart.minutes)}
           </p>
@@ -156,7 +155,7 @@ export default function PlanView() {
           )}
 
           {baseline.status === "same_stop" ? (
-            <p className="mt-10 text-muted-foreground">You&apos;re already there, bai. Pick a different destination.</p>
+            <p className="mt-10 text-muted-foreground">You&apos;re already there. Pick a different destination.</p>
           ) : baseline.status !== "ok" || !origin || !destination || !shown ? (
             <NoRouteFound
               limited={filtered}
@@ -195,7 +194,7 @@ export default function PlanView() {
                   <JourneyMap itinerary={shown} eventIds={mapEventIds} className="h-56" />
                 </div>
               )}
-              <div className="mt-6 border-t pt-4">
+              <div className="mt-6">
                 <LegTimeline itinerary={shown} />
               </div>
               <p className="mt-8 max-w-prose text-xs leading-relaxed text-muted-foreground">
@@ -208,7 +207,7 @@ export default function PlanView() {
 
         {wide && shown && origin && destination && baseline.status === "ok" && (
           <div>
-            <div className="sticky top-32 mt-12 h-[calc(100dvh-10rem)]">
+            <div className="sticky top-20 h-[calc(100dvh-6.5rem)]">
               <JourneyMap itinerary={shown} eventIds={mapEventIds} className="h-full" />
             </div>
           </div>

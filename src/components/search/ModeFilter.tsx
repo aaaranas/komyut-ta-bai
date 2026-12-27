@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckChip } from "@/components/ui/check-chip";
 import { plannableModes } from "@/core/transit/catalog";
 import { MODES, type Mode } from "@/core/transit/types";
 import { MODE_CONFIG, MODE_ORDER } from "@/lib/presentation";
@@ -26,17 +27,11 @@ export default function ModeFilter({ value, onChange }: { value: Mode[] | null; 
   return (
     <fieldset>
       <legend className="text-sm font-semibold">Vehicles</legend>
-      <div className="mt-1 grid grid-cols-2 gap-x-4">
+      <div className="mt-2 flex flex-wrap gap-1.5">
         {all.map((mode) => (
-          <label key={mode} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
-            <input
-              type="checkbox"
-              checked={chosen.includes(mode)}
-              onChange={() => toggle(mode)}
-              className="size-5 shrink-0 accent-[var(--foreground)]"
-            />
+          <CheckChip key={mode} checked={chosen.includes(mode)} onChange={() => toggle(mode)}>
             {MODE_CONFIG[mode].label}
-          </label>
+          </CheckChip>
         ))}
       </div>
     </fieldset>

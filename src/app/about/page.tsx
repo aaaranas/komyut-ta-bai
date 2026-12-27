@@ -1,4 +1,4 @@
-import Board from "@/components/common/Board";
+import PageTitle from "@/components/common/PageTitle";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CATEGORY_POLICY, DEFAULT_PARAMS } from "@/core/sensing/policy";
@@ -24,7 +24,7 @@ export default function AboutPage() {
   const percent = (value: number) => `${Math.round(value * 100)}%`;
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-8">
-      <Board>About</Board>
+      <PageTitle>About</PageTitle>
       <p className="mt-4 max-w-prose text-base font-semibold leading-snug">
         Komyut ta Bai: A Participatory Sensing Framework for Real-Time Transit Data Enrichment in Cebu&apos;s Informal
         Public Transportation Network

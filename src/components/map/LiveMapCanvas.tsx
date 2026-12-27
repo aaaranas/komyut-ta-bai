@@ -72,6 +72,7 @@ export default function LiveMapCanvas({
   markers,
   hidden,
   onTraffic,
+  embedded = false,
 }: {
   lines: MapLine[];
   stops: { lng: number; lat: number; name: string }[];
@@ -79,6 +80,8 @@ export default function LiveMapCanvas({
   hidden: Mode[];
   /** Told when the traffic view opens or closes. */
   onTraffic: (on: boolean) => void;
+  /** Leaves plain scrolling to the page around the map. */
+  embedded?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
@@ -118,6 +121,7 @@ export default function LiveMapCanvas({
       style: traffic ? trafficStyle(traffic) : basemapStyle(basemapId, theme),
       ...camera.current,
       attributionControl: { compact: true },
+      cooperativeGestures: embedded,
     });
     next.addControl(new maplibregl.NavigationControl({ showCompass: false }));
     // Centers on the rider only when they tap it; the position stays on the phone.
@@ -181,7 +185,7 @@ export default function LiveMapCanvas({
       setMap(null);
       next.remove();
     };
-  }, [lines, stops, basemapId, traffic, theme]);
+  }, [lines, stops, basemapId, traffic, theme, embedded]);
 
   useEffect(() => {
     if (!map || !traffic) return;

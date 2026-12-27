@@ -1,4 +1,4 @@
-import Board from "@/components/common/Board";
+import PageTitle from "@/components/common/PageTitle";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import MeView from "@/components/privacy/MeView";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default function MePage() {
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 pt-8">
-      <Board>Profile and privacy</Board>
+      <PageTitle>Profile and privacy</PageTitle>
       <Suspense fallback={null}>
         <MeView interestOpen={process.env.KOMYUT_INTEREST === "on"} />
       </Suspense>

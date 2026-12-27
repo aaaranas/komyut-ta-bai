@@ -13,8 +13,8 @@ export default function TripBar() {
   return (
     <>
       {trip && (
-        <div className="bg-[#0d2f86] text-white" role="region" aria-label="Active trip">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+        <div className="border-t bg-card" role="region" aria-label="Active trip">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
             <Link href="/trip" className="min-w-0 flex-1 py-1 text-sm font-semibold underline-offset-4 hover:underline">
               <span className="block truncate">Trip to {getStop(trip.destination_id)?.name}</span>
             </Link>
@@ -22,11 +22,11 @@ export default function TripBar() {
               <button
                 type="button"
                 onClick={() => pauseLocation(locationState === "on")}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium hover:bg-white/15"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium hover:bg-accent"
               >
                 {locationState === "on" ? (
                   <>
-                    <MapPin className="size-4 text-[#ffc21a]" /> Location on. <span className="underline underline-offset-4">Stop</span>
+                    <MapPin className="size-4 text-live" /> Location on. <span className="underline underline-offset-4">Stop</span>
                   </>
                 ) : (
                   <>
@@ -35,13 +35,13 @@ export default function TripBar() {
                 )}
               </button>
             )}
-            <Button onClick={() => void end()}>End trip</Button>
+            <Button size="sm" variant="outline" onClick={() => void end()}>End trip</Button>
           </div>
         </div>
       )}
       {message && (
         <div className="border-t bg-muted" role="status">
-          <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-1.5">
+          <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-1.5">
             <p className="flex-1 text-sm">{message}</p>
             <Button size="icon" variant="ghost" aria-label="Dismiss" onClick={dismissMessage}>
               <X />

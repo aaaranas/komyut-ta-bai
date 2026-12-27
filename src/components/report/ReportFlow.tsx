@@ -1,7 +1,6 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { m } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -166,10 +165,10 @@ export default function ReportFlow() {
   if (receipt) {
     const status = receipt.event_status;
     return (
-      <div className="ticket ticket-in mt-8 p-4">
-        <StatusLabel key={status} status={status} className="stamp" />
-        <h2 className="mt-3 font-sign text-lg leading-tight">
-          {status === "withdrawn" ? "Report withdrawn" : "Salamat, bai. Report sent."}
+      <div className="mt-8 rounded-xl border bg-card p-5">
+        <StatusLabel status={status} />
+        <h2 className="mt-3 text-xl font-bold leading-tight tracking-tight">
+          {status === "withdrawn" ? "Report withdrawn" : "Report sent"}
         </h2>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
           {receipt.report.test
@@ -178,8 +177,7 @@ export default function ReportFlow() {
               ? "Others see it as pending. It changes routes once another person or an official source agrees."
               : STATUS_CONFIG[status].description}
         </p>
-        <div className="ticket-tear my-5" aria-hidden="true" />
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-5 flex flex-wrap gap-2">
           {status !== "withdrawn" && (
             <Button variant="outline" onClick={() => void withdraw()} disabled={busy}>
               Withdraw report
@@ -208,7 +206,7 @@ export default function ReportFlow() {
   return (
     <div>
       {account?.tester && (
-        <label className="mt-6 block rounded-lg border-2 border-dashed border-foreground p-4 text-sm">
+        <label className="mt-6 block rounded-lg border border-dashed border-foreground p-4 text-sm">
           <span className="font-semibold">Test mode.</span> Your reports go to the study only and are never public.
           <span className="mt-3 block font-medium">Script reference, e.g. T-001</span>
           <Input value={testRef} maxLength={40} onChange={(event) => setTestRef(event.target.value)} className="mt-1 h-11" />
@@ -230,22 +228,16 @@ export default function ReportFlow() {
                   setError(null);
                 }}
                 className={cn(
-                  "flex min-h-32 flex-col justify-between gap-3 rounded-lg border-2 bg-card p-3 text-left transition-[background-color,border-color,transform] active:scale-[0.97]",
-                  selected ? "border-foreground bg-foreground text-background" : "border-transparent hover:border-input"
+                  "flex flex-col gap-3 rounded-xl border bg-card p-3.5 text-left transition-colors",
+                  selected ? "border-foreground ring-1 ring-foreground" : "hover:bg-accent"
                 )}
               >
-                <m.span
-                  className="grid size-12 place-items-center rounded-lg text-white"
-                  style={{ backgroundColor: config.hex }}
-                  animate={selected ? { rotate: [0, -10, 8, 0], scale: [1, 1.12, 1] } : { rotate: 0, scale: 1 }}
-                  transition={{ duration: 0.4 }}
-                  aria-hidden="true"
-                >
-                  <config.Icon className="size-6" />
-                </m.span>
+                <span className="grid size-9 place-items-center rounded-lg text-white" style={{ backgroundColor: config.hex }} aria-hidden="true">
+                  <config.Icon className="size-5" />
+                </span>
                 <span>
-                  <span className="block text-base font-bold leading-tight">{config.label}</span>
-                  <span className={cn("block text-sm", !selected && "text-muted-foreground")}>{config.prompt}</span>
+                  <span className="block text-base font-semibold leading-tight">{config.label}</span>
+                  <span className="mt-0.5 block text-sm text-muted-foreground">{config.prompt}</span>
                 </span>
               </button>
             );

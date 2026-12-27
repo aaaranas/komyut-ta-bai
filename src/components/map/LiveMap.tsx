@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { LiveMarker, MapLine } from "@/components/map/LiveMapCanvas";
+import { CheckChip } from "@/components/ui/check-chip";
 import { useConditions } from "@/components/providers/ConditionsProvider";
 import { allRoutes, getRoute, getRouteGeometry, getStop, orderedStopsOf, scopeOf, scopedStops, stopInScope } from "@/core/transit/catalog";
 import type { Mode } from "@/core/transit/types";
@@ -15,8 +16,11 @@ const LiveMapCanvas = dynamic(() => import("@/components/map/LiveMapCanvas"), {
   loading: () => <div className="grid h-full place-items-center bg-muted text-sm text-muted-foreground">Loading map…</div>,
 });
 
-/** Every mode's lines, verified and pending events, and rides people chose to share. */
-export default function LiveMap() {
+/**
+ * Every mode's lines, verified and pending events, and rides people chose to share.
+ * `embedded` shows the map alone, inside a page that scrolls.
+ */
+export default function LiveMap({ embedded = false }: { embedded?: boolean }) {
   const { snapshot, status } = useConditions();
   const [hidden, setHidden] = useState<Mode[]>([]);
   const [traffic, setTraffic] = useState(false);
@@ -84,9 +88,9 @@ export default function LiveMap() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="relative min-h-[26rem] flex-1 overflow-hidden rounded-xl border-[1.5px] border-foreground">
+      <div className="relative min-h-[26rem] flex-1 overflow-hidden rounded-xl border">
         <div className="absolute inset-0">
-          <LiveMapCanvas lines={lines} stops={stops} markers={markers} hidden={hidden} onTraffic={setTraffic} />
+          <LiveMapCanvas lines={lines} stops={stops} markers={markers} hidden={hidden} onTraffic={setTraffic} embedded={embedded} />
         </div>
       </div>
       {traffic && (
@@ -94,35 +98,37 @@ export default function LiveMap() {
           Road traffic from Google: green is moving, orange is slow, red is heavy. It doesn&apos;t change trip plans.
         </p>
       )}
-      {modes.length > 0 && (
-        <fieldset className="mt-2 flex flex-wrap gap-x-5">
+      {!embedded && modes.length > 0 && (
+        <fieldset className="mt-3 flex flex-wrap gap-1.5">
           <legend className="sr-only">Show vehicles</legend>
           {modes.map((mode) => (
-            <label key={mode} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={!hidden.includes(mode)}
-                onChange={() => setHidden((current) => (current.includes(mode) ? current.filter((m) => m !== mode) : [...current, mode]))}
-                className="size-5 shrink-0"
-                style={{ accentColor: MODE_CONFIG[mode].hex }}
-              />
+            <CheckChip
+              key={mode}
+              checked={!hidden.includes(mode)}
+              onChange={() => setHidden((current) => (current.includes(mode) ? current.filter((m) => m !== mode) : [...current, mode]))}
+              color={MODE_CONFIG[mode].hex}
+            >
               {MODE_CONFIG[mode].label}
-            </label>
+            </CheckChip>
           ))}
         </fieldset>
       )}
-      <p className="mt-2 text-sm text-muted-foreground">
-        {status === "unavailable"
-          ? "No connection, so alerts and shared rides are missing."
-          : `${snapshot?.events.length ?? 0} verified alerts, ${snapshot?.pending.length ?? 0} pending, ${snapshot?.shared_rides.length ?? 0} shared ride${snapshot?.shared_rides.length === 1 ? "" : "s"}.`}{" "}
-        <Link href="/alerts" className="font-medium text-foreground underline underline-offset-4">
-          See alerts
-        </Link>
-      </p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Solid dots are verified, dashed rings are pending, plates are vehicles shared by riders at their nearest stop.{" "}
-        {modes.length > 0 ? "Dashed lines join stops where the exact road isn't traced yet." : "Routes are still being added."}
-      </p>
+      {!embedded && (
+        <>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {status === "unavailable"
+              ? "No connection, so alerts and shared rides are missing."
+              : `${snapshot?.events.length ?? 0} verified alerts, ${snapshot?.pending.length ?? 0} pending, ${snapshot?.shared_rides.length ?? 0} shared ride${snapshot?.shared_rides.length === 1 ? "" : "s"}.`}{" "}
+            <Link href="/alerts" className="font-medium text-foreground underline underline-offset-4">
+              See alerts
+            </Link>
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Solid dots are verified, dashed rings are pending, plates are vehicles shared by riders at their nearest stop.{" "}
+            {modes.length > 0 ? "Dashed lines join stops where the exact road isn't traced yet." : "Routes are still being added."}
+          </p>
+        </>
+      )}
     </div>
   );
 }

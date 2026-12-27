@@ -1,5 +1,6 @@
 "use client";
 
+import PageTitle from "@/components/common/PageTitle";
 import { ArrowDown, ArrowLeft, ArrowUp, Loader2, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -347,12 +348,12 @@ export default function RouteEditor({
       <button type="button" onClick={() => onClose(draft)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold">
         <ArrowLeft className="size-4" /> All routes
       </button>
-      <h1 className="text-2xl font-bold">{draft.id ? "Edit route" : "New route"}</h1>
+      <PageTitle>{draft.id ? "Edit route" : "New route"}</PageTitle>
       <p className="mt-1 text-sm text-muted-foreground">{draft.name.trim() || automaticName(named)}</p>
 
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="lg:sticky lg:top-20 lg:self-start">
-          <div ref={mapBox} className="h-[55dvh] scroll-mt-20 min-h-80 overflow-hidden rounded-lg border-[1.5px] border-foreground lg:h-[calc(100dvh-13rem)]">
+          <div ref={mapBox} className="h-[55dvh] scroll-mt-20 min-h-80 overflow-hidden rounded-lg border lg:h-[calc(100dvh-13rem)]">
             <RouteEditorMap
               stops={allStops}
               points={named.points}

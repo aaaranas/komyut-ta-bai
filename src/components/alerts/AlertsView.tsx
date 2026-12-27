@@ -1,6 +1,6 @@
 "use client";
 
-import Board from "@/components/common/Board";
+import PageTitle from "@/components/common/PageTitle";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -68,27 +68,29 @@ export default function AlertsView() {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-8">
       <div className="flex items-start justify-between gap-4">
-        <Board>Alerts</Board>
+        <div>
+          <PageTitle>Alerts</PageTitle>
+          {snapshot && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Updated {formatAge(minutesBetween(snapshot.generated_at, now))}.{" "}
+              <button
+                type="button"
+                disabled={refreshing}
+                onClick={() => {
+                  setRefreshing(true);
+                  void refresh().finally(() => setRefreshing(false));
+                }}
+                className="min-h-8 font-medium text-foreground underline underline-offset-4 disabled:opacity-60"
+              >
+                {refreshing ? "Refreshing" : "Refresh"}
+              </button>
+            </p>
+          )}
+        </div>
         <Button asChild>
           <Link href="/report">Report</Link>
         </Button>
       </div>
-      {snapshot && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          Updated {formatAge(minutesBetween(snapshot.generated_at, now))}.{" "}
-          <button
-            type="button"
-            disabled={refreshing}
-            onClick={() => {
-              setRefreshing(true);
-              void refresh().finally(() => setRefreshing(false));
-            }}
-            className="min-h-8 font-medium text-foreground underline underline-offset-4 disabled:opacity-60"
-          >
-            {refreshing ? "Refreshing" : "Refresh"}
-          </button>
-        </p>
-      )}
       {snapshot?.storage === "temporary" && (
         <p className="mt-4 rounded-lg bg-warn-soft px-3 py-2.5 text-sm">
           Reports on this server are kept in temporary storage and may reset when it restarts.

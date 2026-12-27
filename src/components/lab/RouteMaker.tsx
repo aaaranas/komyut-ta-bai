@@ -1,5 +1,6 @@
 "use client";
 
+import PageTitle from "@/components/common/PageTitle";
 import { ArrowLeft, Loader2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -48,7 +49,7 @@ export default function RouteMaker() {
   if (!data) {
     return (
       <div className="space-y-3 text-sm">
-        <h1 className="text-2xl font-bold">Route maker</h1>
+        <PageTitle>Route maker</PageTitle>
         {error ? (
           <>
             <p className="text-destructive">{error}</p>
@@ -105,7 +106,7 @@ export default function RouteMaker() {
       <Link href="/lab" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold">
         <ArrowLeft className="size-4" /> Research console
       </Link>
-      <h1 className="text-2xl font-bold">Route maker</h1>
+      <PageTitle>Route maker</PageTitle>
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">
         Pin the stops on the map and the line follows the road between them. A saved route is used for trips right away.
       </p>
@@ -124,7 +125,7 @@ export default function RouteMaker() {
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
       {saved && saved.route_id === savedId && (
-        <div role="status" className="mt-4 rounded-lg border-[1.5px] border-foreground bg-card p-4">
+        <div role="status" className="mt-4 rounded-lg border bg-card p-4">
           <p className="font-semibold">Saved: {saved.name}</p>
           {saved.warnings.length > 0 && (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bungee, Overpass } from "next/font/google";
+import { Overpass } from "next/font/google";
 import Link from "next/link";
 import { DesktopNav, MobileTabBar } from "@/components/layout/AppNav";
 import InstallPrompt from "@/components/layout/InstallPrompt";
@@ -24,9 +24,6 @@ const overpass = Overpass({
   display: "swap",
 });
 
-// Drawn from vertical street signs; used for titles and the jeepney's signboard.
-const bungee = Bungee({ weight: "400", subsets: ["latin"], variable: "--font-bungee", display: "swap" });
-
 export const metadata: Metadata = {
   title: "Komyut ta Bai",
   description:
@@ -44,8 +41,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f1f3f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0c0f15" },
+    { media: "(prefers-color-scheme: light)", color: "#f8f9fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#101113" },
   ],
 };
 
@@ -55,11 +52,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${overpass.variable} ${bungee.variable}`}>
+    <html lang="en" suppressHydrationWarning className={overpass.variable}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: TEXT_SIZE_SCRIPT }} />
       </head>
-      <body className="flex min-h-dvh flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] font-sans antialiased md:pb-0">
+      <body className="flex min-h-dvh flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] font-sans antialiased md:pb-0">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <MotionProvider>
           <IdentityProvider>
@@ -67,9 +64,9 @@ export default function RootLayout({
               <DatasetProvider>
                 <TripProvider>
                   <OfflineIndicator />
-                  <header className="sticky top-0 z-30 bg-background">
+                  <header className="sticky top-0 z-30 border-b bg-background">
                     <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
-                      <Link href="/" className="inline-flex min-h-11 items-center font-sign text-lg">
+                      <Link href="/" className="inline-flex min-h-11 items-center text-lg font-bold tracking-tight">
                         Komyut ta Bai
                       </Link>
                       <div className="flex items-center gap-3">
@@ -78,7 +75,6 @@ export default function RootLayout({
                         <ThemeToggle />
                       </div>
                     </div>
-                    <div className="pinstripe" aria-hidden="true" />
                     <TripBar />
                   </header>
                   {children}

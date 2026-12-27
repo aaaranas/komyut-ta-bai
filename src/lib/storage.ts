@@ -12,7 +12,6 @@ export const STORAGE_KEYS = {
   savedTrips: "komyut-saved-trips",
   answeredEvents: "komyut-answered-events",
   textSize: "komyut-text-size",
-  scenePaused: "komyut-scene-paused",
   routeDraft: "komyut-route-draft",
   routeSaved: "komyut-route-saved",
   activeTrip: "komyut-active-trip",

@@ -34,7 +34,7 @@ export default function EventRow({
 
   return (
     <Link href={`/alerts/${encodeURIComponent(event.id)}`} className="group flex gap-3 rounded-lg py-3.5">
-      <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-lg text-white" style={{ backgroundColor: hex }} aria-hidden="true">
+      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg text-white" style={{ backgroundColor: hex }} aria-hidden="true">
         <Icon className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
@@ -55,7 +55,7 @@ export default function EventRow({
           <span>{formatAge(minutesBetween(event.last_observed_at, now))}</span>
         </span>
       </span>
-      <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true" />
+      <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
     </Link>
   );
 }

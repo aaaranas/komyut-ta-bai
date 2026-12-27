@@ -4,8 +4,8 @@
   "description": "Multimodal transit planner for Metro Cebu with verified, commuter-reported live conditions",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f1f3f6",
-  "theme_color": "#f1f3f6",
+  "background_color": "#f8f9fa",
+  "theme_color": "#f8f9fa",
   "icons": [
     {
       "src": "/icon-192.png",

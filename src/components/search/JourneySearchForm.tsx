@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowUpDown, X } from "lucide-react";
-import { m } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import NoRoutesYet from "@/components/common/NoRoutesYet";
@@ -23,37 +22,21 @@ export function planHref(fromId: string, toId: string, when?: string, modes?: re
   return `/plan?${params}`;
 }
 
-export default function JourneySearchForm({
-  onDestination,
-  beforeLeave,
-}: {
-  onDestination?: (name: string | null) => void;
-  /** Runs while the plan loads, before the page changes. */
-  beforeLeave?: () => Promise<void> | undefined;
-}) {
+export default function JourneySearchForm() {
   const router = useRouter();
   const hasRoutes = plannableModes().size > 0;
   const [origin, setOrigin] = useState<Stop | null>(null);
   const [destination, setDestination] = useState<Stop | null>(null);
-  const [swaps, setSwaps] = useState(0);
   const [leaving, setLeaving] = useState<"now" | "later">("now");
   const [when, setWhen] = useState("");
   const [modes, setModes] = useState<Mode[] | null>(null);
   const { searches, addSearch, clearSearches } = useRecentSearches();
 
-  const chooseDestination = (stop: Stop | null) => {
-    setDestination(stop);
-    onDestination?.(stop?.name ?? null);
-  };
-
-  const handleSearch = async (event: React.FormEvent) => {
+  const handleSearch = (event: React.FormEvent) => {
     event.preventDefault();
     if (!origin || !destination) return;
     addSearch({ fromId: origin.id, toId: destination.id, fromName: origin.name, toName: destination.name });
-    const href = planHref(origin.id, destination.id, leaving === "later" && when ? when : undefined, modes);
-    router.prefetch(href);
-    await beforeLeave?.();
-    router.push(href);
+    router.push(planHref(origin.id, destination.id, leaving === "later" && when ? when : undefined, modes));
   };
 
   const chooseLeaving = (next: "now" | "later") => {
@@ -62,10 +45,10 @@ export default function JourneySearchForm({
   };
 
   return (
-    <form onSubmit={(event) => void handleSearch(event)}>
-      <div className="relative rounded-lg border-[1.5px] border-foreground bg-card">
+    <form onSubmit={handleSearch}>
+      <div className="relative rounded-xl border border-input bg-card focus-within:border-ring">
         {/* The line joining origin and destination, as on a route map. */}
-        <span className="pointer-events-none absolute left-[19px] top-[26px] h-[calc(100%-52px)] w-[3px] bg-foreground" aria-hidden="true" />
+        <span className="pointer-events-none absolute left-[19px] top-[30px] h-[calc(100%-60px)] w-0.5 bg-input" aria-hidden="true" />
         <div className="pl-3.5 pr-12">
           <StopCombobox
             variant="bare"
@@ -83,7 +66,7 @@ export default function JourneySearchForm({
             label="To"
             placeholder="To"
             value={destination}
-            onChange={chooseDestination}
+            onChange={setDestination}
             leading={<span className="relative size-3 shrink-0 rounded-[3px] bg-foreground" aria-hidden="true" />}
           />
         </div>
@@ -92,14 +75,11 @@ export default function JourneySearchForm({
           aria-label="Swap origin and destination"
           onClick={() => {
             setOrigin(destination);
-            chooseDestination(origin);
-            setSwaps((count) => count + 1);
+            setDestination(origin);
           }}
-          className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border-[1.5px] border-foreground bg-card hover:bg-accent"
+          className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
-          <m.span animate={{ rotate: swaps * 180 }} transition={{ type: "spring", stiffness: 320, damping: 20 }}>
-            <ArrowUpDown className="size-5" />
-          </m.span>
+          <ArrowUpDown className="size-4" />
         </button>
       </div>
 
@@ -128,7 +108,7 @@ export default function JourneySearchForm({
         <ModeFilter value={modes} onChange={setModes} />
       </div>
 
-      <Button type="submit" size="lg" disabled={!hasRoutes || !origin || !destination} className="mt-4 w-full">
+      <Button type="submit" size="lg" disabled={!hasRoutes || !origin || !destination} className="mt-5 w-full">
         Find routes
       </Button>
       {!hasRoutes && <NoRoutesYet className="mt-3 text-sm" />}

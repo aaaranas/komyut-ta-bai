@@ -1,8 +1,6 @@
 "use client";
 
-import { m } from "motion/react";
 import RoutePlate from "@/components/common/RoutePlate";
-import { GLIDE } from "@/components/ui/segmented";
 import type { PlanOption, Preference } from "@/core/planner";
 import { formatPeso } from "@/core/transit/fare";
 import { formatDuration } from "@/core/transit/time";
@@ -37,9 +35,8 @@ export default function OptionList({
                 type="button"
                 aria-pressed={on}
                 onClick={() => onSelect(best_for[0])}
-                className={cn("relative w-full rounded-lg bg-card px-4 py-3 text-left transition-transform active:scale-[0.985]", !on && "hover:bg-accent")}
+                className={cn("w-full rounded-xl border px-4 py-3 text-left transition-colors", on ? "border-foreground bg-card ring-1 ring-foreground" : "hover:bg-card")}
               >
-                {on && <m.span layoutId="option" transition={GLIDE} className="absolute inset-0 rounded-lg border-[3px] border-foreground" />}
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-semibold">{best_for.map((p) => LABEL[p]).join(", ")}</span>
                   <span className="whitespace-nowrap text-lg font-bold tabular-nums">{formatDuration(itinerary.total_mins)}</span>

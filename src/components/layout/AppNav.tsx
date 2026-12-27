@@ -35,11 +35,11 @@ export function DesktopNav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "relative inline-flex min-h-11 items-center rounded-md px-3 text-sm transition-colors",
-              active ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"
+              active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
             {label}
-            {active && <m.span layoutId="nav" transition={GLIDE} className="absolute inset-x-3 bottom-1 h-1 bg-foreground" />}
+            {active && <m.span layoutId="nav" transition={GLIDE} className="absolute inset-x-3 -bottom-1.5 h-0.5 bg-foreground" />}
             {href === "/alerts" && alerts > 0 && <span className="ml-1 tabular-nums text-muted-foreground">{alerts}</span>}
           </Link>
         );
@@ -56,7 +56,7 @@ export function MobileTabBar() {
     <m.nav
       layoutRoot
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-foreground bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {LINKS.map(({ href, label, Icon, match }) => {
@@ -68,18 +68,12 @@ export function MobileTabBar() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex min-h-15 flex-col items-center justify-center gap-1 text-xs",
-                  active ? "font-bold text-foreground" : "text-muted-foreground"
+                  active ? "font-semibold text-foreground" : "text-muted-foreground"
                 )}
               >
-                {active && href !== "/report" && <m.span layoutId="tab" transition={GLIDE} className="absolute inset-x-2 top-0 h-1 bg-foreground" />}
-                <span
-                  className={cn(
-                    "relative",
-                    // The buzzer: reporting is one press away on every screen.
-                    href === "/report" && "-mt-7 grid size-13 place-items-center rounded-full border-2 border-[#12151c] bg-[#c3161c] text-white shadow-[0_3px_0_#12151c] transition-[transform,box-shadow] active:translate-y-[3px] active:shadow-none"
-                  )}
-                >
-                  <Icon className={href === "/report" ? "size-6" : "size-5"} />
+                {active && <m.span layoutId="tab" transition={GLIDE} className="absolute inset-x-5 top-0 h-0.5 bg-foreground" />}
+                <span className="relative">
+                  <Icon className="size-5" />
                   {href === "/alerts" && alerts > 0 && (
                     <span className="absolute -right-1.5 -top-1 size-2 rounded-full bg-destructive" aria-label={`${alerts} active`} />
                   )}

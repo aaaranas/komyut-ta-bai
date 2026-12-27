@@ -30,11 +30,11 @@ export function FilterTabs<T extends string>({
           onClick={() => onChange(option.value)}
           className={cn(
             "relative min-h-11 shrink-0 whitespace-nowrap text-sm focus-visible:-outline-offset-2",
-            value === option.value ? "font-bold" : "text-muted-foreground hover:text-foreground"
+            value === option.value ? "font-semibold" : "text-muted-foreground hover:text-foreground"
           )}
         >
           {option.label}
-          {value === option.value && <m.span layoutId={line} transition={GLIDE} className="absolute inset-x-0 bottom-0 h-1 bg-foreground" />}
+          {value === option.value && <m.span layoutId={line} transition={GLIDE} className="absolute inset-x-0 bottom-0 h-0.5 bg-foreground" />}
         </button>
       ))}
     </div>

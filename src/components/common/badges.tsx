@@ -16,13 +16,13 @@ export function ReplayTag({ className }: { className?: string }) {
 }
 
 /**
- * Verified is filled, pending is dashed, official is outlined twice, so the
+ * Verified is filled, pending is dashed, official is outlined, so the
  * three can be told apart without color.
  */
 const BADGE = {
-  verified: "border-foreground bg-foreground text-background",
-  pending: "border-dashed border-foreground bg-transparent text-foreground",
-  official: "border-foreground bg-transparent text-foreground outline outline-1 outline-offset-1 outline-foreground",
+  verified: "border-transparent bg-muted text-foreground [&_svg]:text-live",
+  pending: "border-dashed border-muted-foreground text-foreground",
+  official: "border-input bg-card text-foreground",
   quiet: "border-transparent bg-muted text-muted-foreground",
 } as const;
 
@@ -36,7 +36,7 @@ function Badge({ kind, title, Icon, children, className }: {
   return (
     <span
       title={title}
-      className={cn("inline-flex h-6 shrink-0 items-center gap-1 rounded-md border-[1.5px] px-1.5 text-xs font-semibold", BADGE[kind], className)}
+      className={cn("inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-xs font-medium", BADGE[kind], className)}
     >
       <Icon className="size-3.5" />
       {children}
