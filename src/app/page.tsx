@@ -20,7 +20,7 @@ export default function Home() {
         <SavedTrips />
         <LiveNow />
       </div>
-      <footer className="mx-auto mt-12 w-full max-w-6xl px-4 text-sm text-muted-foreground md:px-6">
+      <footer className="mt-12 text-sm text-muted-foreground">
         Built by{" "}
         <a
           href="https://andre-milan-aranas.vercel.app"
