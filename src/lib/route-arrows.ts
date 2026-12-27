@@ -1,6 +1,6 @@
 import type maplibregl from "maplibre-gl";
 import type { LatLng } from "@/core/transit/geo";
-import { arrowPoints } from "@/core/transit/line-arrows";
+import { arrowPoints } from "@/core/transit/along-line";
 import type { Line } from "@/core/transit/road-line";
 
 /** Drawn at twice its size on the map, so it stays sharp on phones. */
@@ -92,7 +92,13 @@ export function addRouteArrowsBetweenStops(
   addRouteArrows(map, { id, source, minzoom: CLOSE_ZOOM });
   map.addSource(`${id}-between`, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   // At this latitude a pixel is about 75 m at zoom 10 and half that at each level after.
-  const fits = (zoom: number): maplibregl.ExpressionSpecification => ["case", [">=", ["get", "gap_m"], (markerPx + 10) * 75 * 2 ** (10 - zoom)], 1, 0];
+  // The two-way arrow is twice as long.
+  const fits = (zoom: number): maplibregl.ExpressionSpecification => [
+    "case",
+    [">=", ["get", "gap_m"], ["*", ["case", ["==", ["get", "both_ways"], true], 2, 1], (markerPx + 10) * 75 * 2 ** (10 - zoom)]],
+    1,
+    0,
+  ];
   const steps = Array.from({ length: 4 * (CLOSE_ZOOM - 9) }, (_, i) => 9 + (i + 1) / 4);
   map.addLayer({
     id: `${id}-between`,

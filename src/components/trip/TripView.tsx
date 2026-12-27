@@ -12,7 +12,7 @@ import { useConsent } from "@/lib/consent";
 
 const JourneyMap = dynamic(() => import("@/components/plan/JourneyMap"), {
   ssr: false,
-  loading: () => <div className="h-64 w-full rounded-lg bg-muted" />,
+  loading: () => <div className="h-80 w-full rounded-lg bg-muted" />,
 });
 
 /** The trip under way: steps, "I'm on this ride", and what is being shared. */
@@ -54,7 +54,7 @@ export default function TripView() {
         <LegTimeline itinerary={trip.itinerary} active />
       </div>
       <div className="mt-5">
-        <JourneyMap itinerary={trip.itinerary} className="h-64" />
+        <JourneyMap itinerary={trip.itinerary} className="h-80" />
       </div>
       <Button size="lg" className="mt-6 w-full" onClick={() => void end()}>
         End trip

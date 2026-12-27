@@ -24,7 +24,7 @@ import { isSaved, toggleSaved, useSavedTrips } from "@/lib/saved-trips";
 
 const JourneyMap = dynamic(() => import("@/components/plan/JourneyMap"), {
   ssr: false,
-  loading: () => <div className="h-56 w-full rounded-lg bg-muted md:h-full" />,
+  loading: () => <div className="h-80 w-full rounded-xl bg-muted md:h-full" />,
 });
 
 type RideLimit = "any" | "2" | "1";
@@ -191,7 +191,7 @@ export default function PlanView() {
               </div>
               {!wide && (
                 <div className="mt-6">
-                  <JourneyMap itinerary={shown} eventIds={mapEventIds} className="h-56" />
+                  <JourneyMap itinerary={shown} eventIds={mapEventIds} className="h-80" />
                 </div>
               )}
               <div className="mt-6">

@@ -5,12 +5,13 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 import { useConditions } from "@/components/providers/ConditionsProvider";
 import type { Itinerary } from "@/core/planner";
-import { getStop } from "@/core/transit/catalog";
+import { getRouteGeometry, getStop, orderedStopsOf } from "@/core/transit/catalog";
+import { rideLine } from "@/core/transit/along-line";
 import type { Stop } from "@/core/transit/types";
 import { useMapTheme } from "@/hooks/useMapTheme";
 import { casingColor, DEFAULT_BASEMAP_ID, basemapStyle } from "@/lib/basemaps";
 import { dotMarker, endpointMarker } from "@/lib/map-markers";
-import { addRouteArrows } from "@/lib/route-arrows";
+import { addRouteArrowsBetweenStops, setArrowStops } from "@/lib/route-arrows";
 import { CATEGORY_CONFIG, MODE_CONFIG } from "@/lib/presentation";
 import { partialLine } from "@/lib/partial-line";
 import { cn } from "@/lib/utils";
@@ -22,8 +23,10 @@ function popupHtml(title: string, subtitle: string): string {
 }
 
 const DRAW_MS = 1300;
+/** Diameter of a stop the ride passes. */
+const STOP_PX = 9;
 
-/** Each leg drawn through the stops it actually visits, plus events on the trip. */
+/** Each ride drawn along its road, or straight between its stops where no road is traced, plus events on the trip. */
 export default function JourneyMap({
   itinerary,
   eventIds = itinerary.event_ids,
@@ -64,13 +67,15 @@ export default function JourneyMap({
     // Not "load": that waits for every map tile, and the trip should show on a slow connection.
     map.once("style.load", () => {
       const paths: [number, number][][] = [];
+      const showArrows: (() => void)[] = [];
       itinerary.legs.forEach((leg, index) => {
         const path: Stop[] =
           leg.kind === "ride"
             ? leg.stop_ids.map((id) => getStop(id)).filter((s): s is Stop => !!s)
             : [leg.from, leg.to];
-        const coordinates = path.map((stop): [number, number] => [stop.lng, stop.lat]);
-        coordinates.forEach((coordinate) => bounds.extend(coordinate));
+        const road = leg.kind === "ride" ? rideLine(getRouteGeometry(leg.route.id) ?? [], orderedStopsOf(leg.route), leg.stop_ids) : null;
+        const coordinates = road ?? path.map((stop): [number, number] => [stop.lng, stop.lat]);
+        [...coordinates, ...path.map((stop): [number, number] => [stop.lng, stop.lat])].forEach((coordinate) => bounds.extend(coordinate));
         paths.push(coordinates);
         const isWalk = leg.kind === "walk";
         map.addSource(`leg-${index}`, {
@@ -97,7 +102,18 @@ export default function JourneyMap({
             ...(isWalk ? { "line-dasharray": [0.5, 1.8] } : {}),
           },
         });
-        if (!isWalk) addRouteArrows(map, { id: `leg-${index}-arrows`, source: `leg-${index}` });
+        if (isWalk) return;
+        const arrows = `leg-${index}-arrows`;
+        addRouteArrowsBetweenStops(map, { id: arrows, source: `leg-${index}`, markerPx: STOP_PX });
+        showArrows.push(() => setArrowStops(map, arrows, coordinates, path, false));
+        for (const stop of path.slice(1, -1)) {
+          markers.push(
+            new maplibregl.Marker({ element: dotMarker(MODE_CONFIG[leg.route.mode].hex, STOP_PX, false) })
+              .setLngLat([stop.lng, stop.lat])
+              .setPopup(new maplibregl.Popup({ offset: 10 }).setHTML(popupHtml(stop.name, stop.municipality)))
+              .addTo(map)
+          );
+        }
       });
 
       const origin = itinerary.legs[0].from;
@@ -133,10 +149,14 @@ export default function JourneyMap({
         );
       }
 
-      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 52, maxZoom: 14, duration: 0 });
+      // Clear of the zoom buttons on the right and the credit below.
+      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: { top: 40, right: 64, bottom: 52, left: 40 }, maxZoom: 14, duration: 0 });
 
       // The trip draws itself once, origin to destination.
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        showArrows.forEach((show) => show());
+        return;
+      }
       const began = performance.now();
       const draw = (now: number) => {
         const progress = Math.min(Math.max(now - began, 0) / DRAW_MS, 1);
@@ -148,6 +168,7 @@ export default function JourneyMap({
           });
         });
         if (progress < 1) frame = requestAnimationFrame(draw);
+        else showArrows.forEach((show) => show());
       };
       frame = requestAnimationFrame(draw);
     });
