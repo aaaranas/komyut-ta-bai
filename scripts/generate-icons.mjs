@@ -1,46 +1,52 @@
-// Generates solid-color placeholder PWA icons without image dependencies.
-import { deflateSync } from "node:zlib";
+// Draws the app icon: a K made of a route, from an open stop to a square one.
+// Run with `node scripts/generate-icons.mjs`; needs Playwright's Chromium.
 import { writeFileSync } from "node:fs";
+import { chromium } from "@playwright/test";
 
-const COLOR = [0x1d, 0x9e, 0x75];
+const INK = "#16181d";
+const YELLOW = "#ffc727";
 
-function crc32(buf) {
-  let c, crc = 0xffffffff;
-  for (let n = 0; n < buf.length; n++) {
-    c = (crc ^ buf[n]) & 0xff;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    crc = (crc >>> 8) ^ c;
-  }
-  return (crc ^ 0xffffffff) >>> 0;
+/** `radius` rounds the tile. Phones that crop icons themselves get a full square. */
+const svg = (radius) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="${radius}" fill="${YELLOW}"/>
+  <g fill="none" stroke="${INK}" stroke-width="46" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M172 134v244"/>
+    <path d="M330 150 195 256l135 106"/>
+  </g>
+  <circle cx="334" cy="147" r="31" fill="${YELLOW}" stroke="${INK}" stroke-width="24"/>
+  <rect x="291" y="322" width="86" height="86" rx="18" fill="${INK}"/>
+</svg>
+`;
+
+const FILES = [
+  ["public/icon-192.png", 192, 112],
+  ["public/icon-512.png", 512, 112],
+  ["public/icon-maskable-512.png", 512, 0],
+  ["src/app/apple-icon.png", 180, 0],
+];
+
+writeFileSync("src/app/icon.svg", svg(112));
+const browser = await chromium.launch();
+const page = await browser.newPage();
+for (const [path, size, radius] of FILES) {
+  await page.setViewportSize({ width: size, height: size });
+  await page.setContent(`<style>*{margin:0}svg{display:block;width:100vw}</style>${svg(radius)}`);
+  await page.screenshot({ path, omitBackground: true });
+  console.log(`wrote ${path}`);
 }
 
-function chunk(type, data) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([len, body, crc]);
-}
-
-function solidPng(size) {
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8;  // bit depth
-  ihdr[9] = 2;  // color type: truecolor
-  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(size * 3)]);
-  for (let x = 0; x < size; x++) row.set(COLOR, 1 + x * 3);
-  const raw = Buffer.concat(Array(size).fill(row));
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
-
-for (const size of [192, 512]) {
-  writeFileSync(`public/icon-${size}.png`, solidPng(size));
-  console.log(`wrote public/icon-${size}.png`);
-}
+// An .ico file is a small header in front of a PNG.
+await page.setViewportSize({ width: 48, height: 48 });
+await page.setContent(`<style>*{margin:0}svg{display:block;width:100vw}</style>${svg(112)}`);
+const png = await page.screenshot({ omitBackground: true });
+const header = Buffer.alloc(22);
+header.writeUInt16LE(1, 2); // icon
+header.writeUInt16LE(1, 4); // one image
+header.writeUInt8(48, 6);
+header.writeUInt8(48, 7);
+header.writeUInt16LE(1, 10); // color planes
+header.writeUInt16LE(32, 12); // bits per pixel
+header.writeUInt32LE(png.length, 14);
+header.writeUInt32LE(header.length, 18);
+writeFileSync("src/app/favicon.ico", Buffer.concat([header, png]));
+await browser.close();
