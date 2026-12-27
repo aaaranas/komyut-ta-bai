@@ -20,7 +20,7 @@ It is the software artifact for the thesis *“Komyut ta Bai: A Participatory Se
 
 - **Plan** — fastest, fewest transfers, and lowest fare side by side, with filters for vehicles and transfers. No account needed. Saved trips show verified problems at a glance.
 - **Trip** — "I'm on this ride", alerts on the way, a reroute prompt (switch or keep), and a one-tap check-in at the end. A visible indicator shows when location is on, with one tap to stop it.
-- **Map** — every mode, verified and pending alerts, and vehicles riders chose to share, shown at their nearest stop.
+- **Map** — every mode, verified and pending alerts, and vehicles riders chose to share, shown at their nearest stop. One tap shows your own phone as a blue dot that moves with you; only you can see it.
 - **Report** — four types, a few taps, withdrawable. Needs Google sign-in; others see only a random nickname.
 - **Alerts** — verified, pending, and official look different. Each explains why it has its confidence. Filters: all, near me, on my routes, official.
 - **Me** — five sharing switches (all off to start), text size, data download, and account deletion. Consent text is in English and Cebuano.

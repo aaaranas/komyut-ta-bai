@@ -62,6 +62,7 @@ The route maker (`/lab/routes`) is a second way in, next to the QGIS upload. `sr
 | Consent: a version, an 18+ statement, and five switches, enforced on the server too | `src/core/sensing/consent.ts`, `src/lib/consent-text.ts`, `src/server/consent.ts` |
 | Identity: Google sign-in → salted pseudonym and random nickname. Without credentials, "dev mode" uses a random device id | `src/auth.ts`, `src/server/identity.ts`, `src/server/access.ts` |
 | Active trip: location, wake lock, ride sharing, check-in | `src/components/providers/TripProvider.tsx`, `src/components/trip/` |
+| Your own phone on the live map: read when you ask for it or while a trip reads it, drawn on the phone, never sent | `src/hooks/useOwnLocation.ts` |
 | Travel times: trimmed and split into stop-to-stop segments **on the phone**, re-checked on the server, published only as supported medians by time of day | `src/core/sensing/traces.ts`, `src/server/traces.ts` |
 | Rides that leave the mapped line → routes to re-check | `detectDeviation`, `flaggedRoutes` in `traces.ts` |
 | Confirmation prompts: the phone compares its own position with pending events, so the server never learns it | `src/components/trip/TripDialogs.tsx` |

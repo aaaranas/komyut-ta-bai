@@ -1,11 +1,13 @@
 "use client";
 
+import { LocateFixed } from "lucide-react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import BasemapSwitcher from "@/components/map/BasemapSwitcher";
 import type { Mode } from "@/core/transit/types";
+import type { OwnLocation } from "@/hooks/useOwnLocation";
 import { useMapTheme } from "@/hooks/useMapTheme";
 import { BASEMAPS, DEFAULT_BASEMAP_ID, MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM, basemapStyle } from "@/lib/basemaps";
 import {
@@ -18,8 +20,10 @@ import {
   trafficTiles,
   type TrafficSession,
 } from "@/lib/google-traffic";
+import { accuracyRing } from "@/lib/location";
 import { dotMarker, plateMarker } from "@/lib/map-markers";
 import { addRouteArrows } from "@/lib/route-arrows";
+import { cn } from "@/lib/utils";
 
 export interface MapLine {
   id: string;
@@ -78,6 +82,10 @@ function popup(marker: LiveMarker, open: (href: string) => void): HTMLElement {
 /** One-way lines sit this far to their right, so the two directions of a route run side by side. */
 const ONE_WAY_OFFSET = 2.5;
 
+/** Matches the blue of the "you are here" dot. */
+const OWN_BLUE = "#1da1f2";
+const OWN_ZOOM = 15;
+
 const OPTIONS = trafficAvailable ? [...BASEMAPS, TRAFFIC_BASEMAP] : BASEMAPS;
 
 export default function LiveMapCanvas({
@@ -85,6 +93,7 @@ export default function LiveMapCanvas({
   stops,
   markers,
   hidden,
+  own,
   onTraffic,
   embedded = false,
 }: {
@@ -92,6 +101,8 @@ export default function LiveMapCanvas({
   stops: MapStop[];
   markers: LiveMarker[];
   hidden: Mode[];
+  /** This phone, seen only here. */
+  own: OwnLocation;
   /** Told when the traffic view opens or closes. */
   onTraffic: (on: boolean) => void;
   /** Leaves plain scrolling to the page around the map. */
@@ -108,6 +119,9 @@ export default function LiveMapCanvas({
   const wanted = useRef(DEFAULT_BASEMAP_ID);
   const theme = useMapTheme();
   const router = useRouter();
+  /** The map keeps this phone in the middle until the rider drags it. */
+  const [following, setFollowing] = useState(false);
+  const centered = useRef(false);
 
   // Google is contacted only once the rider opens the traffic view.
   const chooseBasemap = async (id: string) => {
@@ -138,8 +152,7 @@ export default function LiveMapCanvas({
       cooperativeGestures: embedded,
     });
     next.addControl(new maplibregl.NavigationControl({ showCompass: false }));
-    // Centers on the rider only when they tap it; the position stays on the phone.
-    next.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }));
+    next.on("dragstart", () => setFollowing(false));
     next.on("moveend", () => {
       camera.current = { center: next.getCenter(), zoom: next.getZoom() };
     });
@@ -174,6 +187,8 @@ export default function LiveMapCanvas({
         });
       }
       addRouteArrows(next, { id: "routes-arrows", source: "routes", offset: ONE_WAY_OFFSET, opacity: traffic ? 0.6 : 1 });
+      next.addSource("own-accuracy", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      next.addLayer({ id: "own-accuracy", type: "fill", source: "own-accuracy", paint: { "fill-color": OWN_BLUE, "fill-opacity": 0.15 } });
       next.addSource("stops", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -266,10 +281,66 @@ export default function LiveMapCanvas({
     return () => placed.forEach((marker) => marker.remove());
   }, [map, markers, router]);
 
+  const { fix } = own;
+  const phone = useRef<maplibregl.Marker | null>(null);
+  useEffect(() => {
+    if (!map) return;
+    map.getSource<maplibregl.GeoJSONSource>("own-accuracy")?.setData({
+      type: "FeatureCollection",
+      features: fix ? [{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [accuracyRing(fix)] } }] : [],
+    });
+    if (!fix) return;
+    if (!phone.current) {
+      const element = document.createElement("div");
+      element.className = "maplibregl-user-location-dot";
+      element.setAttribute("role", "img");
+      element.setAttribute("aria-label", "Your phone");
+      phone.current = new maplibregl.Marker({ element });
+    }
+    phone.current.setLngLat([fix.lng, fix.lat]).addTo(map);
+  }, [map, fix]);
+  // Gone with the position, or with the map it was on.
+  const located = fix !== null;
+  useEffect(() => {
+    if (!map || !located) return;
+    return () => {
+      phone.current?.remove();
+      phone.current = null;
+    };
+  }, [map, located]);
+
+  useEffect(() => {
+    if (!following) centered.current = false;
+    if (!map || !fix || !following) return;
+    // Zooms in on the first fix only, so the rider's own zoom is kept while the dot moves.
+    map.easeTo({ center: [fix.lng, fix.lat], ...(centered.current ? {} : { zoom: Math.max(map.getZoom(), OWN_ZOOM) }) });
+    centered.current = true;
+  }, [map, fix, following]);
+
+  // Off, then on and followed, then off again; after a drag it returns to the phone first.
+  const locate = () => {
+    const on = !own.shown || !following;
+    setFollowing(on);
+    if (on !== own.shown) own.show(on);
+  };
+  const followed = own.shown && following;
+
   return (
     <div className="relative h-full w-full">
       <div ref={container} className="h-full w-full" role="region" aria-label="Live map of Metro Cebu transit" />
       <BasemapSwitcher options={OPTIONS} value={basemapId} onChange={(id) => void chooseBasemap(id)} />
+      <button
+        type="button"
+        onClick={locate}
+        aria-label="Show my phone on the map"
+        aria-pressed={own.shown}
+        className={cn(
+          "absolute right-2.5 top-20 z-10 grid size-[31px] place-items-center rounded-md border bg-card after:absolute after:-inset-1.5",
+          followed ? "text-[#1da1f2]" : own.shown ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+        )}
+      >
+        <LocateFixed className="size-4" aria-hidden="true" />
+      </button>
       {trafficFailed && (
         <p role="alert" className="absolute left-2 top-14 z-10 max-w-[70%] rounded-lg border bg-background px-3 py-2 text-sm">
           Google traffic can&apos;t be loaded right now.

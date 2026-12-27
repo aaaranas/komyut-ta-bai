@@ -226,6 +226,60 @@ test.describe("with routes", () => {
     await expect(page.getByText("Verified").first()).toBeVisible();
   });
 
+  test("shows my phone moving on the live map, and shares only its stop", async ({ page, context, browser }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: 10.2547, longitude: 123.8294, accuracy: 12 });
+    await page.goto("/map");
+    await welcome(page, true);
+    const dot = page.getByRole("img", { name: "Your phone" });
+    await expect(dot).toHaveCount(0);
+    await page.getByRole("button", { name: "Show my phone on the map" }).click();
+    await expect(dot).toBeVisible();
+    await expect(page.getByText("accurate to about 12 m. Only you can see it.")).toBeVisible();
+
+    // Dragging stops the map from following, so the dot itself has to move.
+    const map = (await page.getByRole("region", { name: "Live map of Metro Cebu transit" }).boundingBox())!;
+    await page.waitForTimeout(1000);
+    await page.mouse.move(map.x + 100, map.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(map.x + 130, map.y + 330, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(1000);
+    const before = (await dot.boundingBox())!;
+    await context.setGeolocation({ latitude: 10.2557, longitude: 123.8294, accuracy: 12 });
+    await expect.poll(async () => (await dot.boundingBox())!.y).toBeLessThan(before.y - 10);
+
+    // Riding with sharing on: another phone sees the vehicle, and it goes when the trip ends, even after a reload.
+    await page.goto("/me");
+    await page.getByRole("switch", { name: /on this ride/ }).click();
+    await page.goto(TRIP);
+    await page.getByRole("button", { name: "Start trip" }).click();
+    const shared = page.waitForRequest((request) => request.url().endsWith("/api/rides") && request.method() === "POST");
+    await page.getByRole("button", { name: "I'm on this ride" }).first().click();
+    expect((await shared).postData()).not.toMatch(/10\.25|123\.8/);
+    const other = await browser.newContext({ serviceWorkers: "block" });
+    const view = await other.newPage();
+    await view.route(/openstreetmap|openfreemap|arcgisonline/, (route) => route.abort());
+    await view.goto("/map");
+    await welcome(view, false);
+    await expect(view.getByText(/1 shared ride\./)).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Tap when you get off/ })).toBeVisible();
+    await page.getByRole("region", { name: "Active trip" }).getByRole("button", { name: "End trip" }).click();
+    await expect(async () => {
+      await view.reload();
+      await expect(view.getByText(/0 shared rides\./)).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await other.close();
+  });
+
+  test("says when location is blocked", async ({ page }) => {
+    await page.goto("/map");
+    await welcome(page, false);
+    await page.getByRole("button", { name: "Show my phone on the map" }).click();
+    await expect(page.getByText(/Location is blocked for this site/)).toBeVisible();
+  });
+
   test("deletes the account and everything in it", async ({ page }) => {
     await sendFloodReport(page, "mybus-parkmall");
     await page.goto("/me");

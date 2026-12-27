@@ -90,7 +90,9 @@ function traverse(
     };
   }
 
-  const route = graph.routes.get(edge.route_id)!;
+  const route = graph.routes.get(edge.route_id);
+  // A trip saved under another dataset can hold a route this one doesn't have.
+  if (!route) return { ok: false, blocked_by: [] };
   const boards = cursor.mode !== edge.route_id;
   let wait = 0;
   let waitEstimated = false;

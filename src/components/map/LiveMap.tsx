@@ -5,10 +5,14 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { LiveMarker, MapLine, MapStop } from "@/components/map/LiveMapCanvas";
 import { CheckChip } from "@/components/ui/check-chip";
+import { useTrip } from "@/components/providers/TripProvider";
 import { useConditions } from "@/components/providers/ConditionsProvider";
 import { allRoutes, getRoute, getRouteGeometry, getStop, orderedStopsOf, routesAt, scopeOf, scopedStops, stopInScope } from "@/core/transit/catalog";
+import { allows } from "@/core/sensing/consent";
 import type { Mode } from "@/core/transit/types";
 import { formatAge, minutesBetween } from "@/core/transit/time";
+import { useOwnLocation } from "@/hooks/useOwnLocation";
+import { useConsent } from "@/lib/consent";
 import { CATEGORY_CONFIG, MODE_CONFIG, MODE_ORDER, eventHeadline, routeCode, routeTitle } from "@/lib/presentation";
 
 const LiveMapCanvas = dynamic(() => import("@/components/map/LiveMapCanvas"), {
@@ -24,6 +28,9 @@ export default function LiveMap({ embedded = false }: { embedded?: boolean }) {
   const { snapshot, status } = useConditions();
   const [hidden, setHidden] = useState<Mode[]>([]);
   const [traffic, setTraffic] = useState(false);
+  const own = useOwnLocation();
+  const { ridingRouteId, locationState } = useTrip();
+  const sharing = allows(useConsent(), "ride_sharing") && ridingRouteId !== null && locationState === "on";
 
   const lines = useMemo<MapLine[]>(
     () =>
@@ -98,9 +105,18 @@ export default function LiveMap({ embedded = false }: { embedded?: boolean }) {
     <div className="flex flex-1 flex-col">
       <div className="relative min-h-[26rem] flex-1 overflow-hidden rounded-xl border">
         <div className="absolute inset-0">
-          <LiveMapCanvas lines={lines} stops={stops} markers={markers} hidden={hidden} onTraffic={setTraffic} embedded={embedded} />
+          <LiveMapCanvas lines={lines} stops={stops} markers={markers} hidden={hidden} own={own} onTraffic={setTraffic} embedded={embedded} />
         </div>
       </div>
+      <p role="status" className={own.shown || own.problem ? "mt-2 text-sm" : "sr-only"}>
+        {own.problem === "blocked"
+          ? "Location is blocked for this site. Allow it in your browser's site settings, then try again."
+          : own.problem === "unavailable"
+            ? "Your phone can't find its location. Check that location services are on."
+            : own.fix
+              ? `The blue dot is your phone, accurate to about ${Math.round(own.fix.accuracy_m)} m. ${sharing ? "Others see only the stop your vehicle is near." : "Only you can see it."}`
+              : own.shown && "Finding your phone…"}
+      </p>
       {traffic && (
         <p className="mt-2 text-sm">
           Road traffic from Google: green is moving, orange is slow, red is heavy. It doesn&apos;t change trip plans.

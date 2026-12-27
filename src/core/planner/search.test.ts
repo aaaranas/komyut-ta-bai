@@ -98,6 +98,13 @@ describe("time-dependent planner", () => {
     assert.deepEqual(retimed, { status: "blocked", event_ids: ["ev-flood"] });
   });
 
+  it("can't re-time a trip on a route the dataset no longer has", () => {
+    const baseline = planOnGraph(graph, request());
+    assert.ok(baseline.status === "ok");
+    const without = buildGraph({ ...network, routes: network.routes.filter((route) => route.id !== "R2") });
+    assert.deepEqual(retimeOnGraph(without, baseline.itinerary, request()), { status: "blocked", event_ids: [] });
+  });
+
   it("counts a departing delay once for a vehicle passing through", () => {
     const conditions = compileConditions([
       {

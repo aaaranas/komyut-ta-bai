@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useConditions } from "@/components/providers/ConditionsProvider";
 import { useIdentity } from "@/components/providers/IdentityProvider";
 import { hopMinutes, type Itinerary } from "@/core/planner";
 import { allows, tripNeedsLocation } from "@/core/sensing/consent";
@@ -11,7 +12,7 @@ import { nearest } from "@/core/transit/geo";
 import { useScreenWakeLock, type WakeLockState } from "@/hooks/useScreenWakeLock";
 import { api, errorMessage } from "@/lib/api";
 import { readConsent, useConsent } from "@/lib/consent";
-import type { Fix } from "@/lib/location";
+import { watchLocation, type Fix } from "@/lib/location";
 import { STORAGE_KEYS } from "@/lib/storage";
 
 export interface ActiveTrip {
@@ -75,6 +76,15 @@ function rememberTrip(trip: ActiveTrip | null): void {
   }
 }
 
+function rememberRide(routeId: string | null): void {
+  try {
+    if (routeId) sessionStorage.setItem(STORAGE_KEYS.activeRide, routeId);
+    else sessionStorage.removeItem(STORAGE_KEYS.activeRide);
+  } catch {
+    // After a reload the rider taps the ride again.
+  }
+}
+
 /**
  * The active trip. Location is read only while a trip is active and only if
  * an opted-in feature needs it. Fixes stay in memory on this phone: at the end
@@ -84,6 +94,7 @@ function rememberTrip(trip: ActiveTrip | null): void {
 export function TripProvider({ children }: { children: React.ReactNode }) {
   const consent = useConsent();
   const { canContribute } = useIdentity();
+  const { refresh } = useConditions();
   const [trip, setTrip] = useState<ActiveTrip | null>(null);
   const [ridingRouteId, setRidingRouteId] = useState<string | null>(null);
   const [location, setLocation] = useState<Fix | null>(null);
@@ -94,12 +105,20 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
   const points = useRef<TracePoint[]>([]);
   const rides = useRef<RideWindow[]>([]);
   const lastShared = useRef(0);
+  const sharedStop = useRef<string | null>(null);
   const sharing = useRef(false);
 
   useEffect(() => {
     // Only the browser has the trip saved before a reload.
+    const restored = restoreTrip();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTrip(restoreTrip());
+    setTrip(restored);
+    const riding = restored && sessionStorage.getItem(STORAGE_KEYS.activeRide);
+    if (!riding) return;
+    // Still on the ride. The shared position from before the reload is withdrawn until the next fix.
+    rides.current = [{ route_id: riding, from: Date.now(), to: null }];
+    sharing.current = true;
+    setRidingRouteId(riding);
   }, []);
 
   const wanted = trip !== null && canContribute && tripNeedsLocation(consent);
@@ -108,24 +127,18 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!reading) return;
-    if (!("geolocation" in navigator)) {
-      queueMicrotask(() => setBlocked(true));
-      return;
-    }
-    const watch = navigator.geolocation.watchPosition(
-      ({ timestamp, coords }) => {
-        const fix = { lat: coords.latitude, lng: coords.longitude, accuracy_m: coords.accuracy };
+    const stop = watchLocation(
+      (fix, at) => {
         setBlocked(false);
         setLocation(fix);
-        if (allows(readConsent(), "travel_times")) points.current.push({ t: timestamp, ...fix });
+        if (allows(readConsent(), "travel_times")) points.current.push({ t: at, ...fix });
       },
-      (error) => {
-        if (error.code === error.PERMISSION_DENIED) setBlocked(true);
-      },
-      { enableHighAccuracy: true, maximumAge: 5_000, timeout: 30_000 }
+      (refused) => {
+        if (refused) setBlocked(true);
+      }
     );
     return () => {
-      navigator.geolocation.clearWatch(watch);
+      stop();
       setLocation(null);
     };
   }, [reading]);
@@ -140,8 +153,10 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
     if (!sharing.current) return;
     sharing.current = false;
     lastShared.current = 0;
-    void api.stopSharing().catch(() => {}); // The position also disappears by itself after a few minutes.
-  }, []);
+    sharedStop.current = null;
+    // The position also disappears by itself after a few minutes.
+    void api.stopSharing().then(refresh).catch(() => {});
+  }, [refresh]);
 
   const mayShare = allows(consent, "ride_sharing");
   useEffect(() => {
@@ -152,14 +167,21 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
     if (!near || near.km > SHARE_WITHIN_KM) return;
     lastShared.current = Date.now();
     sharing.current = true;
-    void api.shareRide(route.id, near.item.id).catch((caught) => {
-      setMessage(errorMessage(caught, "Your ride could not be shared."));
-    });
-  }, [location, mayShare, reading, ridingRouteId, stopSharing]);
+    const moved = sharedStop.current !== near.item.id;
+    sharedStop.current = near.item.id;
+    void api
+      .shareRide(route.id, near.item.id)
+      .then(() => {
+        // The rider's own map shows the vehicle at its new stop without waiting for the next update.
+        if (moved) void refresh();
+      })
+      .catch((caught) => setMessage(errorMessage(caught, "Your ride could not be shared.")));
+  }, [location, mayShare, reading, ridingRouteId, stopSharing, refresh]);
 
   const leaveRide = useCallback(() => {
     const open = rides.current.at(-1);
     if (open && open.to === null) open.to = Date.now();
+    rememberRide(null);
     setRidingRouteId(null);
   }, []);
 
@@ -167,6 +189,7 @@ export function TripProvider({ children }: { children: React.ReactNode }) {
     (routeId: string) => {
       leaveRide();
       rides.current.push({ route_id: routeId, from: Date.now(), to: null });
+      rememberRide(routeId);
       setRidingRouteId(routeId);
     },
     [leaveRide]

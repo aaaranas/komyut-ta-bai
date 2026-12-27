@@ -15,6 +15,7 @@ export const STORAGE_KEYS = {
   routeDraft: "komyut-route-draft",
   routeSaved: "komyut-route-saved",
   activeTrip: "komyut-active-trip",
+  activeRide: "komyut-active-ride",
 } as const;
 
 export function readJson<T>(key: string, fallback: T): T {
