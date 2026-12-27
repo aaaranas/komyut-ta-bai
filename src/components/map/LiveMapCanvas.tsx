@@ -32,6 +32,14 @@ export interface MapLine {
   coordinates: [number, number][];
 }
 
+export interface MapStop {
+  lng: number;
+  lat: number;
+  name: string;
+  /** Vehicles that stop here. */
+  modes: Mode[];
+}
+
 export interface LiveMarker {
   id: string;
   kind: "verified" | "pending" | "vehicle";
@@ -81,7 +89,7 @@ export default function LiveMapCanvas({
   embedded = false,
 }: {
   lines: MapLine[];
-  stops: { lng: number; lat: number; name: string }[];
+  stops: MapStop[];
   markers: LiveMarker[];
   hidden: Mode[];
   /** Told when the traffic view opens or closes. */
@@ -168,21 +176,18 @@ export default function LiveMapCanvas({
       addRouteArrows(next, { id: "routes-arrows", source: "routes", offset: ONE_WAY_OFFSET, opacity: traffic ? 0.6 : 1 });
       next.addSource("stops", {
         type: "geojson",
-        data: {
-          type: "FeatureCollection",
-          features: stops.map(({ lng, lat, name }) => ({
-            type: "Feature",
-            properties: { name },
-            geometry: { type: "Point", coordinates: [lng, lat] },
-          })),
-        },
+        data: { type: "FeatureCollection", features: [] },
       });
       next.addLayer({
         id: "stops",
         type: "circle",
         source: "stops",
-        minzoom: 12,
-        paint: { "circle-radius": 4, "circle-color": "#ffffff", "circle-stroke-color": "#16181d", "circle-stroke-width": 1.5 },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2, 13, 4],
+          "circle-color": "#ffffff",
+          "circle-stroke-color": "#16181d",
+          "circle-stroke-width": 1.5,
+        },
       });
       next.on("click", "stops", (event) => {
         const name = event.features?.[0]?.properties.name;
@@ -194,7 +199,7 @@ export default function LiveMapCanvas({
       setMap(null);
       next.remove();
     };
-  }, [lines, stops, basemapId, traffic, theme, embedded]);
+  }, [lines, basemapId, traffic, theme, embedded]);
 
   useEffect(() => {
     if (!map || !traffic) return;
@@ -230,7 +235,13 @@ export default function LiveMapCanvas({
     map.setFilter("routes-linked", ["all", ["==", ["get", "traced"], false], shown]);
     map.setFilter("routes-traced", ["all", ["==", ["get", "traced"], true], shown]);
     map.setFilter("routes-arrows", shown);
-  }, [map, hidden]);
+    map.getSource<maplibregl.GeoJSONSource>("stops")?.setData({
+      type: "FeatureCollection",
+      features: stops
+        .filter(({ modes }) => modes.some((mode) => !hidden.includes(mode)))
+        .map(({ lng, lat, name }) => ({ type: "Feature", properties: { name }, geometry: { type: "Point", coordinates: [lng, lat] } })),
+    });
+  }, [map, stops, hidden]);
 
   useEffect(() => {
     if (!map) return;

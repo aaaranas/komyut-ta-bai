@@ -3,10 +3,10 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { LiveMarker, MapLine } from "@/components/map/LiveMapCanvas";
+import type { LiveMarker, MapLine, MapStop } from "@/components/map/LiveMapCanvas";
 import { CheckChip } from "@/components/ui/check-chip";
 import { useConditions } from "@/components/providers/ConditionsProvider";
-import { allRoutes, getRoute, getRouteGeometry, getStop, orderedStopsOf, scopeOf, scopedStops, stopInScope } from "@/core/transit/catalog";
+import { allRoutes, getRoute, getRouteGeometry, getStop, orderedStopsOf, routesAt, scopeOf, scopedStops, stopInScope } from "@/core/transit/catalog";
 import type { Mode } from "@/core/transit/types";
 import { formatAge, minutesBetween } from "@/core/transit/time";
 import { CATEGORY_CONFIG, MODE_CONFIG, MODE_ORDER, eventHeadline, routeCode, routeTitle } from "@/lib/presentation";
@@ -44,7 +44,14 @@ export default function LiveMap({ embedded = false }: { embedded?: boolean }) {
         .filter((line) => line.coordinates.length > 1),
     []
   );
-  const stops = useMemo(() => scopedStops().map(({ lng, lat, name }) => ({ lng, lat, name })), []);
+  // Only stops a vehicle on the map calls at. The rest of the dataset waits for a route.
+  const stops = useMemo<MapStop[]>(() => {
+    const drawn = new Set(lines.map((line) => line.id));
+    return scopedStops().flatMap(({ id, lng, lat, name }) => {
+      const modes = routesAt(id).filter((route) => drawn.has(route.id)).map((route) => route.mode);
+      return modes.length > 0 ? [{ lng, lat, name, modes }] : [];
+    });
+  }, [lines]);
   const modes = MODE_ORDER.filter((mode) => lines.some((line) => line.mode === mode));
 
   const markers = useMemo<LiveMarker[]>(() => {
@@ -125,7 +132,7 @@ export default function LiveMap({ embedded = false }: { embedded?: boolean }) {
             </Link>
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Solid dots are verified, dashed rings are pending, plates are vehicles shared by riders at their nearest stop. Arrows show which way each route runs.{" "}
+            White dots are stops. Colored dots are verified alerts, dashed rings are pending, plates are vehicles shared by riders at their nearest stop. Arrows show which way each route runs.{" "}
             {modes.length > 0 ? "Dashed lines join stops where the exact road isn't traced yet." : "Routes are still being added."}
           </p>
         </>
